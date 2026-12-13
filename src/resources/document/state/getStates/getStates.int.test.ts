@@ -40,9 +40,7 @@ forEachLRS((xapi) => {
             });
           })
           .then((response) => {
-            return expect(response.data).toEqual(
-              expect.arrayContaining([expect.objectContaining({})])
-            );
+            return expect(response.data).toEqual([stateId]);
           });
       });
 
@@ -65,7 +63,7 @@ forEachLRS((xapi) => {
           })
           .then((response) => {
             return expect(response.data).toEqual(
-              expect.arrayContaining([expect.objectContaining({})])
+              expect.arrayContaining([testStateId])
             );
           });
       });
