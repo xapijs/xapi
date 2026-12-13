@@ -42,8 +42,7 @@ export function parseMultiPart(
     parsedParts.push(data);
   }
   return parsedParts as
-    | StatementResponseWithAttachments
-    | StatementsResponseWithAttachments;
+    StatementResponseWithAttachments | StatementsResponseWithAttachments;
 }
 
 export function createMultiPart(
