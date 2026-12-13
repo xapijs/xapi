@@ -1,7 +1,9 @@
 name: Release
 
-# Publishes to npm and creates the GitHub release (and tag) for the version in
-# package.json, once the Test workflow has passed on a push to develop.
+# Stages the package.json version on npm and creates its GitHub release (and
+# tag) once the Test workflow has passed on a push to develop. A maintainer then
+# approves the staged version with 2FA to publish it:
+#   npm stage approve <stage-id>
 # Does nothing when that version is already published and released.
 
 on:
@@ -13,6 +15,11 @@ on:
     branches:
       - develop
   workflow_dispatch:
+    inputs:
+      stage:
+        description: Stage the version on npm (turn off if it is already staged and awaiting approval)
+        type: boolean
+        default: true
 
 concurrency:
   group: release
@@ -47,16 +54,21 @@ jobs:
 
       - name: Check release state
         id: state
+        env:
+          STAGE_INPUT: ${{ inputs.stage }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
           NAME=$(node -p "require('./package.json').name")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
           if npm view "$NAME@$VERSION" version > /dev/null 2>&1; then
-            echo "$NAME@$VERSION is already on npm"
-            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "$NAME@$VERSION is already published on npm"
+            echo "stage=false" >> "$GITHUB_OUTPUT"
+          elif [ "$STAGE_INPUT" = "false" ]; then
+            echo "Staging turned off for this run"
+            echo "stage=false" >> "$GITHUB_OUTPUT"
           else
-            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "stage=true" >> "$GITHUB_OUTPUT"
           fi
 
           if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VERSION" > /dev/null 2>&1; then
@@ -67,7 +79,7 @@ jobs:
           fi
 
       - name: Extract release notes from CHANGELOG.md
-        if: steps.state.outputs.publish == 'true' || steps.state.outputs.release == 'true'
+        if: steps.state.outputs.stage == 'true' || steps.state.outputs.release == 'true'
         env:
           VERSION: ${{ steps.state.outputs.version }}
         run: |
@@ -83,13 +95,27 @@ jobs:
           fi
           cat notes.md
 
-      - name: Publish to npm
-        if: steps.state.outputs.publish == 'true'
+      - name: Stage on npm
+        if: steps.state.outputs.stage == 'true'
+        env:
+          VERSION: ${{ steps.state.outputs.version }}
         run: |
-          # Trusted publishing (OIDC) needs npm 11.5.1 or later
+          set -o pipefail
+          # Staged publishing needs npm 12
           npm install -g npm@latest
           npm ci
-          npm publish --access public
+          npm stage publish --access public | tee stage.log
+
+          STAGE_ID=$(sed -n 's/.*(staged with id \(.*\))$/\1/p' stage.log)
+          {
+            echo "## $VERSION staged on npm"
+            echo
+            echo "It is not public until a maintainer approves it with 2FA:"
+            echo
+            echo '```'
+            echo "npm stage approve ${STAGE_ID:-<stage-id from npm stage list>}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create GitHub release
         if: steps.state.outputs.release == 'true'
