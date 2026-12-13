@@ -2,12 +2,15 @@
   "compilerOptions": {
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "target": "es2015",
     "module": "es2015",
+    "rootDir": "./src",
     "declarationDir": "./dist/types",
     "declaration": true,
-    "noImplicitThis": true
+    "strict": false,
+    "noImplicitThis": true,
+    "types": ["node"]
   },
   "include": ["src"],
   "exclude": ["**/*.test.ts"]

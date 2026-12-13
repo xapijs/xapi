@@ -33,11 +33,7 @@ testIf(!isNode())("can request launch data from url", async () => {
       .map((key) => key + "=" + params[key])
       .join("&");
 
-  Object.defineProperty(window, "location", {
-    value: {
-      search: search,
-    },
-  });
+  window.history.pushState({}, "", search);
 
   global.adapterFn.mockClear();
   global.adapterFn.mockResolvedValueOnce({

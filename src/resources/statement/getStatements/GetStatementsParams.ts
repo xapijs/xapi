@@ -54,5 +54,4 @@ export interface GetStatementsParamsWithoutAttachments extends GetStatementsPara
 }
 
 export type GetStatementsParams =
-  | GetStatementsParamsWithAttachments
-  | GetStatementsParamsWithoutAttachments;
+  GetStatementsParamsWithAttachments | GetStatementsParamsWithoutAttachments;

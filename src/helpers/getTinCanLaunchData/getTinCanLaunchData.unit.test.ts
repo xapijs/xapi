@@ -14,11 +14,7 @@ testIf(!isNode())("it returns launch data in browser environment", () => {
       .map((key) => key + "=" + params[key])
       .join("&");
 
-  Object.defineProperty(window, "location", {
-    value: {
-      search: search,
-    },
-  });
+  window.history.pushState({}, "", search);
 
   const tinCanLaunchData = getTinCanLaunchData();
   expect(tinCanLaunchData).toEqual(params);
