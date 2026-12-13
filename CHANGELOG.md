@@ -1,3 +1,9 @@
+# 3.0.4 (13 Dec 2026)
+
+- Bumped `axios` from 1.15.2 to 1.22.0 to resolve security vulnerabilities in the bundled copy ([#432](https://github.com/xapijs/xapi/pull/432)). This increases the browser bundle size by around 21 KB, from axios itself.
+- Bumped development dependencies, including Jest 30, TypeScript 6, Rollup plugins, Babel, ESLint and Prettier ([#430](https://github.com/xapijs/xapi/pull/430), [#432](https://github.com/xapijs/xapi/pull/432))
+- Added a release workflow that stages npm releases for 2FA approval and creates the GitHub release ([#434](https://github.com/xapijs/xapi/pull/434))
+
 # 3.0.3 (27 Apr 2026)
 
 - Bumped `axios` to resolve critical security vulnerability ([#424](https://github.com/xapijs/xapi/pull/424))
