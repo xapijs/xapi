@@ -1,0 +1,103 @@
+name: Release
+
+# Publishes to npm and creates the GitHub release (and tag) for the version in
+# package.json, once the Test workflow has passed on a push to develop.
+# Does nothing when that version is already published and released.
+
+on:
+  workflow_run:
+    workflows:
+      - Test
+    types:
+      - completed
+    branches:
+      - develop
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  release:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+
+      - name: Use Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Check release state
+        id: state
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          NAME=$(node -p "require('./package.json').name")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+          if npm view "$NAME@$VERSION" version > /dev/null 2>&1; then
+            echo "$NAME@$VERSION is already on npm"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VERSION" > /dev/null 2>&1; then
+            echo "Tag $VERSION already exists"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Extract release notes from CHANGELOG.md
+        if: steps.state.outputs.publish == 'true' || steps.state.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.state.outputs.version }}
+        run: |
+          awk -v version="$VERSION" '
+            index($0, "# " version " ") == 1 { found = 1; next }
+            found && /^# / { exit }
+            found { print }
+          ' CHANGELOG.md | sed '/./,$!d' > notes.md
+
+          if [ ! -s notes.md ]; then
+            echo "::error::CHANGELOG.md has no entry for $VERSION"
+            exit 1
+          fi
+          cat notes.md
+
+      - name: Publish to npm
+        if: steps.state.outputs.publish == 'true'
+        run: |
+          # Trusted publishing (OIDC) needs npm 11.5.1 or later
+          npm install -g npm@latest
+          npm ci
+          npm publish --access public
+
+      - name: Create GitHub release
+        if: steps.state.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.state.outputs.version }}
+        run: |
+          gh release create "$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SHA" \
+            --title "$VERSION" \
+            --notes-file notes.md
