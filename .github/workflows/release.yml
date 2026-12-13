@@ -1,0 +1,129 @@
+name: Release
+
+# Stages the package.json version on npm and creates its GitHub release (and
+# tag) once the Test workflow has passed on a push to develop. A maintainer then
+# approves the staged version with 2FA to publish it:
+#   npm stage approve <stage-id>
+# Does nothing when that version is already published and released.
+
+on:
+  workflow_run:
+    workflows:
+      - Test
+    types:
+      - completed
+    branches:
+      - develop
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Stage the version on npm (turn off if it is already staged and awaiting approval)
+        type: boolean
+        default: true
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  release:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+
+      - name: Use Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Check release state
+        id: state
+        env:
+          STAGE_INPUT: ${{ inputs.stage }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          NAME=$(node -p "require('./package.json').name")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+          if npm view "$NAME@$VERSION" version > /dev/null 2>&1; then
+            echo "$NAME@$VERSION is already published on npm"
+            echo "stage=false" >> "$GITHUB_OUTPUT"
+          elif [ "$STAGE_INPUT" = "false" ]; then
+            echo "Staging turned off for this run"
+            echo "stage=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "stage=true" >> "$GITHUB_OUTPUT"
+          fi
+
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VERSION" > /dev/null 2>&1; then
+            echo "Tag $VERSION already exists"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Extract release notes from CHANGELOG.md
+        if: steps.state.outputs.stage == 'true' || steps.state.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.state.outputs.version }}
+        run: |
+          awk -v version="$VERSION" '
+            index($0, "# " version " ") == 1 { found = 1; next }
+            found && /^# / { exit }
+            found { print }
+          ' CHANGELOG.md | sed '/./,$!d' > notes.md
+
+          if [ ! -s notes.md ]; then
+            echo "::error::CHANGELOG.md has no entry for $VERSION"
+            exit 1
+          fi
+          cat notes.md
+
+      - name: Stage on npm
+        if: steps.state.outputs.stage == 'true'
+        env:
+          VERSION: ${{ steps.state.outputs.version }}
+        run: |
+          set -o pipefail
+          # Staged publishing needs npm 12
+          npm install -g npm@latest
+          npm ci
+          npm stage publish --access public | tee stage.log
+
+          STAGE_ID=$(sed -n 's/.*(staged with id \(.*\))$/\1/p' stage.log)
+          {
+            echo "## $VERSION staged on npm"
+            echo
+            echo "It is not public until a maintainer approves it with 2FA:"
+            echo
+            echo '```'
+            echo "npm stage approve ${STAGE_ID:-<stage-id from npm stage list>}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create GitHub release
+        if: steps.state.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.state.outputs.version }}
+        run: |
+          gh release create "$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SHA" \
+            --title "$VERSION" \
+            --notes-file notes.md
