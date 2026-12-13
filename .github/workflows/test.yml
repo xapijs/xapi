@@ -8,6 +8,12 @@ on:
     branches:
       - 'develop'
 
+# The integration tests share the LRS sandboxes, which rate limit requests,
+# so only one Test run may run at a time. Others wait their turn.
+concurrency:
+  group: integration-tests
+  cancel-in-progress: false
+
 jobs:
   test:
     runs-on: ubuntu-latest
