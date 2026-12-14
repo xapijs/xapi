@@ -93,23 +93,24 @@ function createStatementHeader(
   statement: Statement | Statement[],
   boundary: string
 ): BlobPart {
-  return (
-    [
-      `--${boundary}`,
-      // SHOULD include a Content-Type parameter in each part's header. For the first part (containing the Statement) this MUST be application/json.
-      "Content-Type: application/json",
-      'Content-Disposition: form-data; name="statement"',
-      "",
-      JSON.stringify(statement),
-    ].join(crlf) + crlf
-  );
+  return [
+    `--${boundary}`,
+    // SHOULD include a Content-Type parameter in each part's header. For the first part (containing the Statement) this MUST be application/json.
+    "Content-Type: application/json",
+    'Content-Disposition: form-data; name="statement"',
+    "",
+    JSON.stringify(statement),
+  ].join(crlf);
 }
 
 function createAttachmentHeader(
   attachmentMeta: Attachment,
   boundary: string
 ): BlobPart {
+  // Per RFC 2046 the CRLF preceding a boundary is part of the delimiter, so every
+  // part after the first must start with CRLF to terminate the previous part's body.
   return (
+    crlf +
     [
       `--${boundary}`,
       // SHOULD include a Content-Type parameter in each part's header. For the first part (containing the Statement) this MUST be application/json.
