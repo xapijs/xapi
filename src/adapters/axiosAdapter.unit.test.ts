@@ -65,4 +65,24 @@ describe("axiosAdapter", () => {
 
     expect(result.data).toBe(bytes);
   });
+
+  testIf(!isEdgeRuntime())(
+    "decodes non-JSON responses as text when bytes were requested",
+    async () => {
+      (axios.request as jest.Mock).mockResolvedValueOnce({
+        data: new TextEncoder().encode("plain text").buffer,
+        headers: {},
+        status: 200,
+      });
+
+      const result = await axiosAdapter({
+        url: "https://www.example.com",
+        method: "GET",
+        headers: {},
+        responseType: "arraybuffer",
+      });
+
+      expect(result.data).toEqual("plain text");
+    }
+  );
 });
