@@ -24,4 +24,45 @@ describe("axiosAdapter", () => {
       })
     );
   });
+
+  testIf(!isEdgeRuntime())(
+    "requests bytes and decodes non-multipart responses",
+    async () => {
+      (axios.request as jest.Mock).mockResolvedValueOnce({
+        data: new TextEncoder().encode('{"foo":true}').buffer,
+        headers: { "content-type": "application/json" },
+        status: 200,
+      });
+
+      const result = await axiosAdapter({
+        url: "https://www.example.com",
+        method: "GET",
+        headers: {},
+        responseType: "arraybuffer",
+      });
+
+      expect(axios.request).toHaveBeenLastCalledWith(
+        expect.objectContaining({ responseType: "arraybuffer" })
+      );
+      expect(result.data).toEqual({ foo: true });
+    }
+  );
+
+  testIf(!isEdgeRuntime())("returns multipart responses as bytes", async () => {
+    const bytes = new Uint8Array([0, 255, 13, 10]).buffer;
+    (axios.request as jest.Mock).mockResolvedValueOnce({
+      data: bytes,
+      headers: { "content-type": "multipart/mixed; boundary=abc" },
+      status: 200,
+    });
+
+    const result = await axiosAdapter({
+      url: "https://www.example.com",
+      method: "GET",
+      headers: {},
+      responseType: "arraybuffer",
+    });
+
+    expect(result.data).toBe(bytes);
+  });
 });

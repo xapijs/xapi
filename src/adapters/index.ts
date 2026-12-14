@@ -8,6 +8,14 @@ interface AdapterRequest {
   headers?: Record<string, any>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   data?: any;
+  /**
+   * Set to "arraybuffer" when the response may be multipart/mixed with binary
+   * attachments (requests with attachments=true). An adapter should then return
+   * a multipart/mixed response body as an ArrayBuffer (or typed array) rather
+   * than text, and parse any other response as usual. Adapters that ignore it
+   * still work, but binary attachments may be corrupted.
+   */
+  responseType?: "arraybuffer";
 }
 
 interface AdapterResponse<T> {

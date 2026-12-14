@@ -37,10 +37,127 @@ testIf(!isNode())(
   }
 );
 
-test("parses a multi-part payload", () => {
-  const payload = testMultiPartData;
+describe("parseMultiPart", () => {
+  const encoder = new TextEncoder();
 
-  const parsed = parseMultiPart(payload);
+  function concatBytes(...chunks: (string | Uint8Array)[]): Uint8Array {
+    const arrays = chunks.map((chunk) =>
+      typeof chunk === "string" ? encoder.encode(chunk) : chunk
+    );
+    const result = new Uint8Array(
+      arrays.reduce((length, array) => length + array.length, 0)
+    );
+    let offset = 0;
+    arrays.forEach((array) => {
+      result.set(array, offset);
+      offset += array.length;
+    });
+    return result;
+  }
+
+  test("parses a multi-part payload", () => {
+    const parsed = parseMultiPart(testMultiPartData);
+    expect(parsed[0]).toEqual(testStatementWithEmbeddedAttachments);
+    expect(parsed[1]).toEqual(testAttachmentContent);
+  });
+
+  test("parses a multi-part payload given as bytes", () => {
+    const parsed = parseMultiPart(encoder.encode(testMultiPartData).buffer);
+    expect(parsed[0]).toEqual(testStatementWithEmbeddedAttachments);
+    expect(parsed[1]).toEqual(testAttachmentContent);
+  });
+
+  test("parses headers case-insensitively and keeps colons in values", () => {
+    const payload = [
+      "--abc",
+      "content-type: application/json",
+      "",
+      JSON.stringify(testStatement),
+      "--abc",
+      "CONTENT-TYPE:   text/plain; charset=utf-8",
+      "X-Experience-API-Hash: abc:def",
+      "",
+      "hello: world",
+      "--abc--",
+      "",
+    ].join("\r\n");
+    const parsed = parseMultiPart(payload, "multipart/mixed; boundary=abc");
+    expect(parsed[0]).toEqual(testStatement);
+    expect(parsed[1]).toEqual("hello: world");
+  });
+
+  test("parses bodies spanning multiple lines", () => {
+    const prettyStatement = JSON.stringify(testStatement, null, 2);
+    const multiLineText = "line one\r\nline two\r\n\r\nline four";
+    const payload = [
+      "--abc",
+      "Content-Type: application/json",
+      "",
+      prettyStatement,
+      "--abc",
+      "Content-Type: text/plain",
+      "",
+      multiLineText,
+      "--abc--",
+    ].join("\r\n");
+    const parsed = parseMultiPart(payload, "multipart/mixed; boundary=abc");
+    expect(parsed[0]).toEqual(testStatement);
+    expect(parsed[1]).toEqual(multiLineText);
+  });
+
+  test("uses the boundary from the Content-Type header", () => {
+    // The body's preamble looks like a delimiter, but the header is authoritative.
+    const payload = [
+      "--not-the-boundary",
+      "--real boundary",
+      "Content-Type: application/json",
+      "",
+      JSON.stringify(testStatement),
+      "--real boundary--",
+    ].join("\r\n");
+    const parsed = parseMultiPart(
+      payload,
+      'multipart/mixed; boundary="real boundary"'
+    );
+    expect(parsed).toEqual([testStatement]);
+  });
+
+  test("keeps binary attachments as bytes", () => {
+    const binary = new Uint8Array([
+      0, 255, 13, 10, 45, 45, 200, 13, 10, 13, 10,
+    ]);
+    const payload = concatBytes(
+      "--abc\r\nContent-Type: application/json\r\n\r\n",
+      JSON.stringify(testStatement),
+      "\r\n--abc\r\nContent-Type: application/octet-stream\r\n" +
+        "Content-Transfer-Encoding: binary\r\n\r\n",
+      binary,
+      "\r\n--abc\r\nContent-Type: text/plain\r\n\r\n",
+      testAttachmentContent,
+      "\r\n--abc--\r\n"
+    );
+    const parsed = parseMultiPart(payload, "multipart/mixed; boundary=abc");
+    expect(parsed[0]).toEqual(testStatement);
+    expect(parsed[1]).toBeInstanceOf(ArrayBuffer);
+    expect(new Uint8Array(parsed[1] as ArrayBuffer)).toEqual(binary);
+    expect(parsed[2]).toEqual(testAttachmentContent);
+  });
+
+  test("throws when the boundary cannot be found", () => {
+    expect(() => parseMultiPart("not multipart", "multipart/mixed")).toThrow(
+      "Unable to find the boundary"
+    );
+  });
+});
+
+testIf(!isNode())("parses a payload created by createMultiPart", async () => {
+  const multiPart = createMultiPart(testStatementWithEmbeddedAttachments, [
+    testAttachmentArrayBuffer,
+  ]);
+  const parsed = parseMultiPart(
+    await readBlobAsText(multiPart.blob),
+    multiPart.header["Content-Type"]
+  );
   expect(parsed[0]).toEqual(testStatementWithEmbeddedAttachments);
   expect(parsed[1]).toEqual(testAttachmentContent);
 });

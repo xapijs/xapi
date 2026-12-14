@@ -56,6 +56,7 @@ describe("statement resource", () => {
       expect.objectContaining({
         method: "GET",
         url: `${testEndpoint}${Resources.STATEMENT}?statementId=${testStatementId}&attachments=true`,
+        responseType: "arraybuffer",
       })
     );
     expect(result.data[0]).toEqual(testStatementWithEmbeddedAttachments);

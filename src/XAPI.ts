@@ -187,14 +187,19 @@ class XAPI {
         ...requestConfig?.headers,
       },
       data: requestConfig?.data,
+      // Responses to attachments=true requests may be multipart/mixed with
+      // binary attachments, which must be read as bytes to survive.
+      ...(/[?&]attachments=true(&|#|$)/.test(url)
+        ? { responseType: "arraybuffer" as const }
+        : {}),
     }).then((response) => {
-      const contentType = response.headers["content-type"];
+      const contentType = getHeader(response.headers, "content-type");
       if (
         !!response.data &&
         contentType &&
         contentType.indexOf("multipart/mixed") !== -1
       ) {
-        response.data = parseMultiPart(response.data);
+        response.data = parseMultiPart(response.data, contentType);
       }
       return response;
     });
@@ -312,3 +317,17 @@ XAPI.prototype.voidStatement = voidStatement;
 XAPI.prototype.voidStatements = voidStatements;
 
 export default XAPI;
+
+// HTTP header names are case-insensitive, and custom adapters may not lower-case them.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function getHeader(headers: Record<string, any>, name: string): string {
+  if (!headers) {
+    return undefined;
+  }
+  const key = Object.keys(headers).find(
+    (headerName) => headerName.toLowerCase() === name
+  );
+  // Axios returns an AxiosHeaders instance, whose values are readable by name.
+  const value = key !== undefined ? headers[key] : headers[name];
+  return value === undefined || value === null ? undefined : String(value);
+}
