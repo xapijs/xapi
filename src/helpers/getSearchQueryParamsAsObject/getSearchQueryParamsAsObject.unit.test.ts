@@ -162,3 +162,35 @@ test("can coerce TinCan launch actor account if string array with only account n
     } as Actor,
   });
 });
+
+test("can coerce TinCan launch actor mbox_sha1sum if string array", () => {
+  const actor = {
+    objectType: "Agent",
+    mbox_sha1sum: ["1234567890abcdef1234567890abcdef12345678"],
+  };
+  const stringifyEncoded: string = encodeURIComponent(JSON.stringify(actor));
+  return expect(
+    getSearchQueryParamsAsObject(`?actor=${stringifyEncoded}`)
+  ).toMatchObject({
+    actor: {
+      objectType: "Agent",
+      mbox_sha1sum: "1234567890abcdef1234567890abcdef12345678",
+    },
+  });
+});
+
+test("can coerce TinCan launch actor openid if string array", () => {
+  const actor = {
+    objectType: "Agent",
+    openid: ["http://example.com/openid"],
+  };
+  const stringifyEncoded: string = encodeURIComponent(JSON.stringify(actor));
+  return expect(
+    getSearchQueryParamsAsObject(`?actor=${stringifyEncoded}`)
+  ).toMatchObject({
+    actor: {
+      objectType: "Agent",
+      openid: "http://example.com/openid",
+    },
+  });
+});
