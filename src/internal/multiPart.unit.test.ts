@@ -1,7 +1,10 @@
+import { Attachment, Statement } from "../XAPI";
 import {
+  testAttachment,
   testAttachmentArrayBuffer,
   testAttachmentContent,
   testMultiPartData,
+  testStatement,
   testStatementWithEmbeddedAttachments,
 } from "../../test/constants";
 import { testIf, isNode } from "../../test/jestUtils";
@@ -90,3 +93,84 @@ testIf(!isNode())(
     expect(body.split(`\r\n--${boundary}`)).toHaveLength(4);
   }
 );
+
+describe("attachment metadata pairing", () => {
+  const otherAttachment: Attachment = {
+    ...testAttachment,
+    contentType: "text/csv",
+    sha2: "b".repeat(64),
+  };
+  const fileUrlAttachment: Attachment = {
+    ...testAttachment,
+    contentType: "image/png",
+    sha2: "c".repeat(64),
+    fileUrl: "https://example.com/image.png",
+  };
+  const withAttachments = (...attachments: Attachment[]): Statement => ({
+    ...testStatement,
+    attachments,
+  });
+
+  async function getPartHashes(blob: Blob): Promise<string[]> {
+    const body = await readBlobAsText(blob);
+    return (body.match(/X-Experience-API-Hash: (\w+)/g) || []).map(
+      (header) => header.split(": ")[1]
+    );
+  }
+
+  testIf(!isNode())("skips statements without attachments", async () => {
+    const multiPart = createMultiPart(
+      [
+        testStatement,
+        withAttachments(testAttachment),
+        testStatement,
+        withAttachments(otherAttachment),
+      ],
+      [testAttachmentArrayBuffer, testAttachmentArrayBuffer]
+    );
+    expect(await getPartHashes(multiPart.blob)).toEqual([
+      testAttachment.sha2,
+      otherAttachment.sha2,
+    ]);
+  });
+
+  testIf(!isNode())(
+    "skips attachments with a fileUrl when their data is not provided",
+    async () => {
+      const multiPart = createMultiPart(
+        [
+          withAttachments(fileUrlAttachment, testAttachment),
+          withAttachments(otherAttachment),
+        ],
+        [testAttachmentArrayBuffer, testAttachmentArrayBuffer]
+      );
+      expect(await getPartHashes(multiPart.blob)).toEqual([
+        testAttachment.sha2,
+        otherAttachment.sha2,
+      ]);
+    }
+  );
+
+  testIf(!isNode())(
+    "includes attachments with a fileUrl when their data is provided",
+    async () => {
+      const multiPart = createMultiPart(
+        withAttachments(fileUrlAttachment, testAttachment),
+        [testAttachmentArrayBuffer, testAttachmentArrayBuffer]
+      );
+      expect(await getPartHashes(multiPart.blob)).toEqual([
+        fileUrlAttachment.sha2,
+        testAttachment.sha2,
+      ]);
+    }
+  );
+
+  test("throws when the attachment data does not match the attachments", () => {
+    expect(() =>
+      createMultiPart(
+        [testStatement, withAttachments(testAttachment)],
+        [testAttachmentArrayBuffer, testAttachmentArrayBuffer]
+      )
+    ).toThrow("Received 2 attachment(s)");
+  });
+});
