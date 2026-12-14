@@ -12,37 +12,169 @@ export interface MultiPart {
 
 const crlf: string = "\r\n";
 
-export function parseMultiPart(
-  data: string
-): StatementResponseWithAttachments | StatementsResponseWithAttachments {
-  const boundary = data.trim().split(crlf)[0].trim();
-  const parts = data
-    .split(boundary)
-    .map((part) => part.trim())
-    .filter((part) => part !== "" && part !== "--");
+type MultiPartData = string | ArrayBuffer | ArrayBufferView;
 
-  const parsedParts: Partial<
-    StatementResponseWithAttachments | StatementsResponseWithAttachments
-  > = [];
-  for (let partIndex: number = 0; partIndex < parts.length; partIndex++) {
-    const headers = {};
-    const items = parts[partIndex].split(crlf);
-    for (
-      let headerIndex: number = 0;
-      headerIndex < items.length - 2;
-      headerIndex++
-    ) {
-      const header = items[headerIndex].split(":");
-      headers[header[0]] = header[1];
-    }
-    let data: unknown = items[items.length - 1];
-    if (headers["Content-Type"].indexOf("application/json") > -1) {
-      data = JSON.parse(data as string);
-    }
-    parsedParts.push(data);
+/**
+ * Parses a multipart/mixed response body into its parts.
+ *
+ * The first part (the Statement or StatementResult) and any other
+ * application/json parts are parsed as JSON, text parts are returned as
+ * strings, and all other parts are returned as ArrayBuffers so binary
+ * attachments are not corrupted.
+ *
+ * @param data The response body. Pass the raw bytes for binary attachments to
+ * survive; a string is accepted for adapters that only return text.
+ * @param contentType The response Content-Type header, used for the boundary.
+ */
+export function parseMultiPart(
+  data: MultiPartData,
+  contentType?: string
+): StatementResponseWithAttachments | StatementsResponseWithAttachments {
+  const bytes = toBytes(data);
+  const boundary =
+    getBoundaryFromContentType(contentType) || getBoundaryFromBody(bytes);
+  if (!boundary) {
+    throw new Error("Unable to find the boundary of the multipart response");
   }
+
+  const parsedParts: unknown[] = splitParts(bytes, boundary).map(parsePart);
   return parsedParts as
     StatementResponseWithAttachments | StatementsResponseWithAttachments;
+}
+
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder();
+const CR = 13;
+const LF = 10;
+const HYPHEN = 45;
+
+function toBytes(data: MultiPartData): Uint8Array {
+  if (typeof data === "string") {
+    return textEncoder.encode(data);
+  }
+  if (ArrayBuffer.isView(data)) {
+    return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  }
+  return new Uint8Array(data);
+}
+
+function getBoundaryFromContentType(contentType?: string): string | undefined {
+  const match = /boundary=(?:"([^"]+)"|([^;\s]+))/i.exec(contentType || "");
+  return match ? match[1] || match[2] : undefined;
+}
+
+function getBoundaryFromBody(bytes: Uint8Array): string | undefined {
+  // Fall back to the first delimiter line of the body: "--boundary".
+  const firstLine = textDecoder
+    .decode(bytes.subarray(0, Math.min(bytes.length, 1024)))
+    .replace(/^\s+/, "")
+    .split("\r\n")[0]
+    .trim();
+  return firstLine.startsWith("--") ? firstLine.substring(2) : undefined;
+}
+
+function indexOfBytes(
+  haystack: Uint8Array,
+  needle: Uint8Array,
+  fromIndex: number
+): number {
+  const last = haystack.length - needle.length;
+  outer: for (let i = fromIndex; i <= last; i++) {
+    for (let j = 0; j < needle.length; j++) {
+      if (haystack[i + j] !== needle[j]) {
+        continue outer;
+      }
+    }
+    return i;
+  }
+  return -1;
+}
+
+/**
+ * Splits the body into the raw bytes of each part (headers and body), per RFC
+ * 2046: each delimiter is CRLF "--" boundary, the CRLF belonging to the
+ * delimiter rather than to the preceding part, and the last delimiter is
+ * followed by "--".
+ */
+function splitParts(bytes: Uint8Array, boundary: string): Uint8Array[] {
+  const delimiter = textEncoder.encode(`\r\n--${boundary}`);
+  // Prefix a CRLF so a delimiter at the very start of the body is found too.
+  const body = new Uint8Array(bytes.length + 2);
+  body.set([CR, LF]);
+  body.set(bytes, 2);
+
+  const parts: Uint8Array[] = [];
+  let delimiterIndex = indexOfBytes(body, delimiter, 0);
+  while (delimiterIndex !== -1) {
+    const afterDelimiter = delimiterIndex + delimiter.length;
+    if (
+      body[afterDelimiter] === HYPHEN &&
+      body[afterDelimiter + 1] === HYPHEN
+    ) {
+      break; // Close delimiter.
+    }
+    // Skip any transport padding up to the end of the delimiter line.
+    const lineEnd = indexOfBytes(
+      body,
+      delimiter.subarray(0, 2),
+      afterDelimiter
+    );
+    if (lineEnd === -1) {
+      break;
+    }
+    const partStart = lineEnd + 2;
+    const nextDelimiterIndex = indexOfBytes(body, delimiter, partStart);
+    if (nextDelimiterIndex === -1) {
+      throw new Error("The multipart response is missing its close delimiter");
+    }
+    parts.push(body.subarray(partStart, nextDelimiterIndex));
+    delimiterIndex = nextDelimiterIndex;
+  }
+  return parts;
+}
+
+function parsePart(part: Uint8Array): unknown {
+  // Headers end at the first blank line; a part may have no headers at all.
+  let headerEnd: number;
+  let bodyStart: number;
+  if (part[0] === CR && part[1] === LF) {
+    headerEnd = 0;
+    bodyStart = 2;
+  } else {
+    headerEnd = indexOfBytes(part, textEncoder.encode("\r\n\r\n"), 0);
+    bodyStart = headerEnd + 4;
+    if (headerEnd === -1) {
+      headerEnd = part.length;
+      bodyStart = part.length;
+    }
+  }
+
+  const headers = parseHeaders(textDecoder.decode(part.subarray(0, headerEnd)));
+  const body = part.subarray(bodyStart);
+  // Default Content-Type of a part is text/plain (RFC 2046).
+  const contentType = (headers["content-type"] || "text/plain").toLowerCase();
+
+  if (contentType.indexOf("application/json") > -1) {
+    return JSON.parse(textDecoder.decode(body));
+  }
+  if (contentType.startsWith("text/")) {
+    return textDecoder.decode(body);
+  }
+  return body.slice().buffer;
+}
+
+function parseHeaders(headerText: string): Record<string, string> {
+  const headers: Record<string, string> = {};
+  // Unfold header lines continued with leading whitespace (RFC 5322).
+  const lines = headerText.replace(/\r\n[ \t]+/g, " ").split("\r\n");
+  for (const line of lines) {
+    const separatorIndex = line.indexOf(":");
+    if (separatorIndex > 0) {
+      const name = line.substring(0, separatorIndex).trim().toLowerCase();
+      headers[name] = line.substring(separatorIndex + 1).trim();
+    }
+  }
+  return headers;
 }
 
 export function createMultiPart(

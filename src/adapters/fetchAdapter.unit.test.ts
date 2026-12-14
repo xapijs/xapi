@@ -87,4 +87,31 @@ describe("fetchAdapter", () => {
       })
     );
   });
+
+  it("Returns multipart responses as bytes", async () => {
+    const bytes = new Uint8Array([0, 255, 13, 10]).buffer;
+    (fetch as jest.MockedFn<typeof fetch>).mockImplementationOnce(() =>
+      Promise.resolve({
+        arrayBuffer: () => Promise.resolve(bytes),
+        text: () => Promise.reject(new Error("text() should not be called")),
+        ok: true,
+        status: 200,
+        headers: new Headers({
+          "Content-Type": "multipart/mixed; boundary=abc",
+        }),
+      } as Response)
+    );
+
+    const result = await fetchAdapter({
+      url: "https://www.example.com",
+      method: "GET",
+      headers: {},
+      responseType: "arraybuffer",
+    });
+
+    expect(result.data).toBe(bytes);
+    expect(result.headers["content-type"]).toEqual(
+      "multipart/mixed; boundary=abc"
+    );
+  });
 });

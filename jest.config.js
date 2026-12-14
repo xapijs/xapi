@@ -17,6 +17,7 @@ module.exports = {
       testMatch: ["**/*.unit.test.ts"],
       testEnvironment: "jsdom",
       setupFiles: [
+        "./test/polyfillTextEncoding.ts",
         "./test/mockAxios.ts",
         "./test/mockFetch.ts",
         "./test/setupAxios.ts",
@@ -27,6 +28,7 @@ module.exports = {
       testMatch: ["**/*.unit.test.ts"],
       testEnvironment: "jsdom",
       setupFiles: [
+        "./test/polyfillTextEncoding.ts",
         "./test/mockAxios.ts",
         "./test/mockFetch.ts",
         "./test/setupFetch.ts",
@@ -56,12 +58,14 @@ module.exports = {
       displayName: "dom-axios-int",
       testMatch: ["**/*.int.test.ts"],
       testEnvironment: "jsdom",
+      setupFiles: ["./test/polyfillTextEncoding.ts"],
       setupFilesAfterEnv: ["./test/setupInt.ts"],
     },
     {
       displayName: "dom-fetch-int",
       testMatch: ["**/*.int.test.ts"],
       testEnvironment: "jsdom",
+      setupFiles: ["./test/polyfillTextEncoding.ts"],
       setupFilesAfterEnv: [
         "./test/setupInt.ts",
         "./test/polyfillFetch.ts",

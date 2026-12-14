@@ -20,6 +20,17 @@ const fetchAdapter: AdapterFunction = async <T>({
     const err = await response.text();
     throw new Error(err);
   }
+  const responseHeaders = Object.fromEntries(response.headers.entries());
+  // Read multipart responses as bytes so binary attachments are not corrupted.
+  if (
+    (responseHeaders["content-type"] || "").indexOf("multipart/mixed") !== -1
+  ) {
+    return {
+      data: (await response.arrayBuffer()) as T,
+      headers: responseHeaders,
+      status: response.status,
+    };
+  }
   let text = await response.text();
   try {
     text = JSON.parse(text);
@@ -27,7 +38,7 @@ const fetchAdapter: AdapterFunction = async <T>({
   } catch {}
   return {
     data: text as T,
-    headers: Object.fromEntries(response.headers.entries()),
+    headers: responseHeaders,
     status: response.status,
   };
 };
