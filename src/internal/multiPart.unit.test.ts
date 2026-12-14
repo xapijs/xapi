@@ -143,6 +143,47 @@ describe("parseMultiPart", () => {
     expect(parsed[2]).toEqual(testAttachmentContent);
   });
 
+  test("treats a part without headers as text/plain", () => {
+    const payload = "--abc\r\n\r\nno headers here\r\n--abc--";
+    expect(parseMultiPart(payload, "multipart/mixed; boundary=abc")).toEqual([
+      "no headers here",
+    ]);
+  });
+
+  test("treats a part with no blank line after its headers as empty", () => {
+    const payload = "--abc\r\nContent-Type: text/plain\r\n--abc--";
+    expect(parseMultiPart(payload, "multipart/mixed; boundary=abc")).toEqual([
+      "",
+    ]);
+  });
+
+  test("ignores header lines without a colon", () => {
+    const payload = [
+      "--abc",
+      "not a header",
+      "Content-Type: application/json",
+      "",
+      JSON.stringify(testStatement),
+      "--abc--",
+    ].join("\r\n");
+    expect(parseMultiPart(payload, "multipart/mixed; boundary=abc")).toEqual([
+      testStatement,
+    ]);
+  });
+
+  test("returns no parts when the body ends after a delimiter", () => {
+    expect(parseMultiPart("--abc", "multipart/mixed; boundary=abc")).toEqual(
+      []
+    );
+  });
+
+  test("throws when the close delimiter is missing", () => {
+    const payload = "--abc\r\nContent-Type: text/plain\r\n\r\nhello";
+    expect(() =>
+      parseMultiPart(payload, "multipart/mixed; boundary=abc")
+    ).toThrow("missing its close delimiter");
+  });
+
   test("throws when the boundary cannot be found", () => {
     expect(() => parseMultiPart("not multipart", "multipart/mixed")).toThrow(
       "Unable to find the boundary"
