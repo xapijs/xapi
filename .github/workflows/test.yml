@@ -7,15 +7,15 @@ on:
   pull_request:
     branches:
       - 'develop'
-
-# The integration tests share the LRS sandboxes, which rate limit requests,
-# so only one Test run may run at a time. Others wait their turn.
-concurrency:
-  group: integration-tests
-  cancel-in-progress: false
+  merge_group:
+    types:
+      - checks_requested
+  workflow_dispatch:
 
 jobs:
-  test:
+  # Formatting, linting, build and unit tests. Needs no secrets, so it runs on
+  # every pull request, including those from forks.
+  check:
     runs-on: ubuntu-latest
 
     steps:
@@ -38,12 +38,69 @@ jobs:
       - name: Build
         run: npm run build --if-present
 
-      - name: Test
-        run: npm run test
+      - name: Unit Tests
+        run: npm run test:unit
+        env:
+          CI: true
+
+      - name: Edge Unit Tests
+        run: npx jest --config jest.config.edge.js --selectProjects edge-fetch-unit
+        env:
+          CI: true
+
+  # Integration tests against the LRS sandboxes. These need the
+  # LRS_CREDENTIALS_ARRAY secret, which GitHub does not give to workflows
+  # started by pull requests from forks, so the job is skipped for those.
+  # Fork contributions get their integration run in the merge queue, after a
+  # maintainer has reviewed and queued them.
+  integration:
+    runs-on: ubuntu-latest
+    needs: check
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+
+    # The integration tests share the LRS sandboxes, which rate limit requests,
+    # so only one integration run may run at a time. Others wait their turn.
+    concurrency:
+      group: integration-tests
+      cancel-in-progress: false
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build --if-present
+
+      # Runs the unit tests as well as the integration tests, so the coverage
+      # report covers the whole suite, as it did before the jobs were split.
+      - name: Tests
+        run: npx jest --runInBand
         env:
           CI: true
           LRS_CREDENTIALS_ARRAY: ${{ secrets.LRS_CREDENTIALS_ARRAY }}
-      
+
+      - name: Edge Integration Tests
+        run: npx jest --runInBand --config jest.config.edge.js --selectProjects edge-fetch-int
+        env:
+          CI: true
+          LRS_CREDENTIALS_ARRAY: ${{ secrets.LRS_CREDENTIALS_ARRAY }}
+
+      - name: Node Examples
+        run: |
+          npm run test:example:node:require
+          npm run test:example:node:import
+        env:
+          LRS_CREDENTIALS_ARRAY: ${{ secrets.LRS_CREDENTIALS_ARRAY }}
+
       - name: Coverage
         uses: coverallsapp/github-action@master
         with:
