@@ -1,7 +1,7 @@
 import { Actor, Agent, IdentifiedGroup } from "../../XAPI";
 
 function coerceActor(actor: Actor): Actor {
-  const actorKeys = ["name", "mbox", "account"];
+  const actorKeys = ["name", "mbox", "mbox_sha1sum", "openid", "account"];
   actorKeys.forEach((actorKey) => {
     if (Array.isArray(actor[actorKey])) {
       switch (actorKey) {
