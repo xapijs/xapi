@@ -2,7 +2,12 @@ import { LanguageMap } from ".";
 import { ActivityDefinition } from "../activities/ActivityDefinition";
 
 interface BaseInteractionActivityDefinition extends ActivityDefinition {
-  type: "http://adlnet.gov/expapi/activities/cmi.interaction";
+  /**
+   * Interaction activities SHOULD use the
+   * `http://adlnet.gov/expapi/activities/cmi.interaction` activity type (xAPI 1.0.3,
+   * Data, Interaction Activities). Other types, or no type, are still valid.
+   */
+  type?: "http://adlnet.gov/expapi/activities/cmi.interaction" | (string & {});
   correctResponsesPattern?: string[];
 }
 
