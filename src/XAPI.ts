@@ -187,6 +187,7 @@ class XAPI {
         ...requestConfig?.headers,
       },
       data: requestConfig?.data,
+      ...(requestConfig?.binaryDocument ? { binaryDocument: true } : {}),
       // Responses to attachments=true requests may be multipart/mixed with
       // binary attachments, which must be read as bytes to survive.
       ...(/[?&]attachments=true(&|#|$)/.test(url)
@@ -195,6 +196,7 @@ class XAPI {
     }).then((response) => {
       const contentType = getHeader(response.headers, "content-type");
       if (
+        !requestConfig?.binaryDocument &&
         !!response.data &&
         contentType &&
         contentType.indexOf("multipart/mixed") !== -1

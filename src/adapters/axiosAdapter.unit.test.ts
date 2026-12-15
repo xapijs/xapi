@@ -48,6 +48,29 @@ describe("axiosAdapter", () => {
     }
   );
 
+  testIf(!isEdgeRuntime())(
+    "preserves only the bytes inside a document view",
+    async () => {
+      const data = new Uint8Array([7, 0x89, 0xff, 0x00, 6]).subarray(1, 4);
+      (axios.request as jest.Mock).mockResolvedValueOnce({
+        data,
+        headers: { "content-type": "image/png" },
+        status: 200,
+      });
+      const response = await axiosAdapter({
+        url: "https://www.example.com",
+        method: "GET",
+        headers: {},
+        binaryDocument: true,
+      });
+      expect(axios.request).toHaveBeenLastCalledWith(
+        expect.objectContaining({ responseType: "arraybuffer" })
+      );
+      expect(response.data).toBeInstanceOf(ArrayBuffer);
+      expect([...new Uint8Array(response.data)]).toEqual([0x89, 0xff, 0x00]);
+    }
+  );
+
   testIf(!isEdgeRuntime())("returns multipart responses as bytes", async () => {
     const bytes = new Uint8Array([0, 255, 13, 10]).buffer;
     (axios.request as jest.Mock).mockResolvedValueOnce({

@@ -16,6 +16,8 @@ interface AdapterRequest {
    * still work, but binary attachments may be corrupted.
    */
   responseType?: "arraybuffer";
+  /** Preserve non-text, non-JSON document GET bodies as binary bytes. */
+  binaryDocument?: boolean;
 }
 
 interface AdapterResponse<T> {
