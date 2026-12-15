@@ -1,7 +1,7 @@
 import { Extensions } from ".";
 
 export interface ResultScore {
-  scaled: number;
+  scaled?: number;
   raw?: number;
   min?: number;
   max?: number;
