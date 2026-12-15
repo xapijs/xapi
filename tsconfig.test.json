@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // Transpile each test file on its own without type-checking, as the
+    // previous Babel transform did.
+    "isolatedModules": true
+  }
+}

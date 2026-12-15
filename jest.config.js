@@ -1,7 +1,12 @@
 require("dotenv").config();
 
+// Set on each project: Jest does not pass top-level transform options down to
+// projects.
+const transform = {
+  "^.+\\.ts$": ["ts-jest", { tsconfig: "tsconfig.test.json" }],
+};
+
 module.exports = {
-  preset: "ts-jest",
   collectCoverage: true,
   coverageThreshold: {
     global: {
@@ -14,6 +19,7 @@ module.exports = {
   projects: [
     {
       displayName: "dom-axios-unit",
+      transform,
       testMatch: ["**/*.unit.test.ts"],
       testEnvironment: "jsdom",
       setupFiles: [
@@ -25,6 +31,7 @@ module.exports = {
     },
     {
       displayName: "dom-fetch-unit",
+      transform,
       testMatch: ["**/*.unit.test.ts"],
       testEnvironment: "jsdom",
       setupFiles: [
@@ -36,6 +43,7 @@ module.exports = {
     },
     {
       displayName: "node-axios-unit",
+      transform,
       testMatch: ["**/*.unit.test.ts"],
       testEnvironment: "node",
       setupFiles: [
@@ -46,6 +54,7 @@ module.exports = {
     },
     {
       displayName: "node-fetch-unit",
+      transform,
       testMatch: ["**/*.unit.test.ts"],
       testEnvironment: "node",
       setupFiles: [
@@ -56,6 +65,7 @@ module.exports = {
     },
     {
       displayName: "dom-axios-int",
+      transform,
       testMatch: ["**/*.int.test.ts"],
       testEnvironment: "jsdom",
       setupFiles: ["./test/polyfillTextEncoding.ts"],
@@ -63,6 +73,7 @@ module.exports = {
     },
     {
       displayName: "dom-fetch-int",
+      transform,
       testMatch: ["**/*.int.test.ts"],
       testEnvironment: "jsdom",
       setupFiles: ["./test/polyfillTextEncoding.ts"],
@@ -74,12 +85,14 @@ module.exports = {
     },
     {
       displayName: "node-axios-int",
+      transform,
       testMatch: ["**/*.int.test.ts"],
       testEnvironment: "node",
       setupFilesAfterEnv: ["./test/setupInt.ts", "./test/setupAxios.ts"],
     },
     {
       displayName: "node-fetch-int",
+      transform,
       testMatch: ["**/*.int.test.ts"],
       testEnvironment: "node",
       setupFilesAfterEnv: ["./test/setupInt.ts", "./test/setupFetch.ts"],
