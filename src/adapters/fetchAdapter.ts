@@ -8,7 +8,12 @@ const fetchAdapter: AdapterFunction = async <T>({
 }) => {
   let body = data;
   const contentType = headers["Content-Type"];
-  if (contentType === "application/json") {
+  // The header may carry parameters (such as charset) and any casing, so
+  // compare only the media type itself.
+  if (
+    typeof contentType === "string" &&
+    contentType.split(";")[0].trim().toLowerCase() === "application/json"
+  ) {
     body = JSON.stringify(body);
   }
   const response = await fetch(url, {

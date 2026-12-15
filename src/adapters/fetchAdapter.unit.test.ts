@@ -45,6 +45,49 @@ describe("fetchAdapter", () => {
     );
   });
 
+  it("stringifies JSON data when the Content-Type has parameters", async () => {
+    (fetch as jest.MockedFn<typeof fetch>).mockClear();
+    fetchAdapter({
+      url: "https://www.example.com",
+      method: "POST",
+      data: { foo: true },
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+      },
+    });
+
+    expect(fetch).toHaveBeenLastCalledWith(
+      "https://www.example.com",
+      expect.objectContaining({
+        method: "POST",
+        body: '{"foo":true}',
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+        },
+      })
+    );
+  });
+
+  it("stringifies JSON data whatever the case of the Content-Type", async () => {
+    (fetch as jest.MockedFn<typeof fetch>).mockClear();
+    fetchAdapter({
+      url: "https://www.example.com",
+      method: "POST",
+      data: { foo: true },
+      headers: {
+        "Content-Type": "Application/JSON",
+      },
+    });
+
+    expect(fetch).toHaveBeenLastCalledWith(
+      "https://www.example.com",
+      expect.objectContaining({
+        method: "POST",
+        body: '{"foo":true}',
+      })
+    );
+  });
+
   it("Returns a rejected promise with error message if an error is encountered", () => {
     (fetch as jest.MockedFn<typeof fetch>).mockImplementationOnce(() =>
       Promise.resolve({
