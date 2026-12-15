@@ -2,7 +2,6 @@ import { LanguageMap } from ".";
 import { ActivityDefinition } from "../activities/ActivityDefinition";
 
 interface BaseInteractionActivityDefinition extends ActivityDefinition {
-  type: "http://adlnet.gov/expapi/activities/cmi.interaction";
   correctResponsesPattern?: string[];
 }
 
