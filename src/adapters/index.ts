@@ -16,7 +16,13 @@ interface AdapterRequest {
    * still work, but binary attachments may be corrupted.
    */
   responseType?: "arraybuffer";
-  /** Preserve non-text, non-JSON document GET bodies as binary bytes. */
+  /**
+   * Set on single-document GET requests. Return explicitly typed binary
+   * success bodies as an ArrayBuffer. Decode JSON, text (including XML,
+   * SVG, JavaScript and URL-encoded forms), untyped responses and error
+   * bodies as usual. Adapters that ignore this hint still work, but may
+   * decode binary documents as text.
+   */
   binaryDocument?: boolean;
 }
 
