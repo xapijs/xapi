@@ -33,7 +33,15 @@ describe("calculateISO8601Duration", () => {
     const startDate: Date = new Date();
     const endDate: Date = new Date(startDate);
     endDate.setDate(endDate.getDate() + 1);
-    expect(calculateISO8601Duration(startDate, endDate)).toEqual("P1DT");
+    expect(calculateISO8601Duration(startDate, endDate)).toEqual("P1D");
+  });
+
+  test("should include T when a day also has a time component", () => {
+    const startDate: Date = new Date();
+    const endDate: Date = new Date(startDate);
+    endDate.setDate(endDate.getDate() + 1);
+    endDate.setHours(endDate.getHours() + 1);
+    expect(calculateISO8601Duration(startDate, endDate)).toEqual("P1DT1H");
   });
 
   test("should create correct timestring for milliseconds, seconds, hours, minutes and days", () => {

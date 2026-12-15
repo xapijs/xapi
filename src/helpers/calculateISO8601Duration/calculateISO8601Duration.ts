@@ -15,7 +15,11 @@ export function calculateISO8601Duration(
   const minutes = Math.floor(minuteMilliseconds / millisecondsInMinute);
   const remainingMilliseconds = minuteMilliseconds % millisecondsInMinute;
   const seconds = remainingMilliseconds / 1000;
-  return `P${days ? days + "D" : ""}T${hours ? hours + "H" : ""}${
-    minutes ? minutes + "M" : ""
-  }${seconds ? seconds + "S" : ""}`;
+  const daysPart = days ? `${days}D` : "";
+  const timePart = `${hours ? `${hours}H` : ""}${
+    minutes ? `${minutes}M` : ""
+  }${seconds ? `${seconds}S` : ""}`;
+  // The T designator is only valid when a time component follows it, so a
+  // duration of whole days is "P1D" rather than "P1DT".
+  return `P${daysPart}${timePart ? `T${timePart}` : ""}`;
 }
