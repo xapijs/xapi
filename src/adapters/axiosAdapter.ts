@@ -39,6 +39,19 @@ const axiosAdapter: AdapterFunction = ({
         }
       }
       return { data, headers, status };
+    })
+    .catch((error) => {
+      // A document read opts into raw bytes for successful binary bodies only.
+      // Keep the original Axios error, with the default JSON/text body.
+      const body = error?.response?.data;
+      if (
+        binaryDocument &&
+        (Object.prototype.toString.call(body) === "[object ArrayBuffer]" ||
+          ArrayBuffer.isView(body))
+      ) {
+        error.response.data = decodeResponseData(body);
+      }
+      throw error;
     });
 };
 
