@@ -3,8 +3,6 @@ import pkg from "./package.json" with { type: "json" };
 
 const input = "./src/XAPI.ts";
 
-// ES2022 matches what previous releases shipped (they already used static
-// class fields), so browser support is unchanged.
 const transform = { target: "es2022" };
 
 export default defineConfig([
