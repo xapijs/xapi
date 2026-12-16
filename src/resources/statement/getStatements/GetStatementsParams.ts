@@ -1,4 +1,4 @@
-import { Agent } from "../../../XAPI";
+import { Agent, IdentifiedGroup } from "../../../XAPI";
 import { Timestamp } from "..";
 import { StatementParamsBase } from "../StatementParamsBase";
 
@@ -6,7 +6,7 @@ interface GetStatementsParamsBase extends StatementParamsBase {
   /**
    * JSON encoded object containing an IFI to match an agent or group.
    */
-  agent?: Agent;
+  agent?: Agent | IdentifiedGroup;
   /**
    * String matching the statement’s verb identifier.
    */

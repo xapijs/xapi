@@ -1,4 +1,4 @@
-import XAPI from "../../../XAPI";
+import XAPI, { IdentifiedGroup } from "../../../XAPI";
 import {
   testActivity,
   testAgent,
@@ -83,6 +83,29 @@ describe("statement resource", () => {
         )}&until=${encodeURIComponent(
           since.toISOString()
         )}&verb=${encodeURIComponent(testVerb.id)}`,
+      })
+    );
+  });
+
+  test("can get multiple statements filtered by an identified group", async () => {
+    const xapi = new XAPI({
+      endpoint: testEndpoint,
+      adapter: global.adapter,
+    });
+    const testIdentifiedGroup: IdentifiedGroup = {
+      objectType: "Group",
+      name: "Test Group",
+      mbox: "mailto:test-group@example.com",
+    };
+    await xapi.getStatements({
+      agent: testIdentifiedGroup,
+    });
+    expect(global.adapterFn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: "GET",
+        url: `${testEndpoint}${
+          Resources.STATEMENT
+        }?agent=${encodeURIComponent(JSON.stringify(testIdentifiedGroup))}`,
       })
     );
   });
