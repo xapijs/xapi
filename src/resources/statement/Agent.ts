@@ -1,6 +1,6 @@
 import { InverseFunctionalIdentifier } from ".";
 
-export interface Agent extends InverseFunctionalIdentifier {
+export type Agent = InverseFunctionalIdentifier & {
   objectType?: "Agent";
   name?: string;
-}
+};
