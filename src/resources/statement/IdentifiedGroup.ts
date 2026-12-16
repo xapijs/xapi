@@ -1,7 +1,7 @@
 import { Agent, InverseFunctionalIdentifier } from ".";
 
-export interface IdentifiedGroup extends InverseFunctionalIdentifier {
+export type IdentifiedGroup = InverseFunctionalIdentifier & {
   objectType: "Group";
   name?: string;
   member?: Agent[];
-}
+};
