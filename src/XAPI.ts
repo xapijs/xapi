@@ -27,6 +27,7 @@ import { getStates } from "./resources/document/state/getStates/getStates";
 import { setState } from "./resources/document/state/setState/setState";
 import {
   Agent,
+  IdentifiedGroup,
   Statement,
   StatementResponseWithAttachments,
   StatementsResponse,
@@ -129,7 +130,7 @@ export * from "./resources/statement/voidStatements/VoidStatementsParams";
 interface RequestParams {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   [key: string]: any;
-  agent?: Agent;
+  agent?: Agent | IdentifiedGroup;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
