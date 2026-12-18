@@ -215,24 +215,32 @@ function readBlobAsText(blob: Blob): Promise<string> {
 testIf(!isNode())(
   "precedes every part delimiter with CRLF when sending multiple attachments",
   async () => {
+    const attachment = testStatementWithEmbeddedAttachments.attachments[0];
+    const otherAttachment: Attachment = {
+      ...attachment,
+      sha2: "b".repeat(64),
+    };
     const statements = [
       testStatementWithEmbeddedAttachments,
-      testStatementWithEmbeddedAttachments,
+      {
+        ...testStatementWithEmbeddedAttachments,
+        attachments: [otherAttachment],
+      },
     ];
     const multiPart = createMultiPart(statements, [
       testAttachmentArrayBuffer,
       testAttachmentArrayBuffer,
     ]);
     const boundary = multiPart.header["Content-Type"].split("boundary=")[1];
-    const attachment = testStatementWithEmbeddedAttachments.attachments[0];
-    const attachmentPart = [
-      `\r\n--${boundary}`,
-      `Content-Type: ${attachment.contentType}`,
-      "Content-Transfer-Encoding: binary",
-      `X-Experience-API-Hash: ${attachment.sha2}`,
-      "",
-      testAttachmentContent,
-    ].join("\r\n");
+    const attachmentPart = (sha2: string) =>
+      [
+        `\r\n--${boundary}`,
+        `Content-Type: ${attachment.contentType}`,
+        "Content-Transfer-Encoding: binary",
+        `X-Experience-API-Hash: ${sha2}`,
+        "",
+        testAttachmentContent,
+      ].join("\r\n");
     const expected =
       [
         `--${boundary}`,
@@ -241,8 +249,8 @@ testIf(!isNode())(
         "",
         JSON.stringify(statements),
       ].join("\r\n") +
-      attachmentPart +
-      attachmentPart +
+      attachmentPart(attachment.sha2) +
+      attachmentPart(otherAttachment.sha2) +
       `\r\n--${boundary}--\r\n`;
 
     const body = await readBlobAsText(multiPart.blob);
@@ -318,6 +326,60 @@ describe("attachment metadata pairing", () => {
       );
       expect(await getPartHashes(multiPart.blob)).toEqual([
         fileUrlAttachment.sha2,
+        testAttachment.sha2,
+      ]);
+    }
+  );
+
+  testIf(!isNode())(
+    "sends one copy of attachment data shared by multiple statements",
+    async () => {
+      const multiPart = createMultiPart(
+        [
+          withAttachments(testAttachment),
+          withAttachments(otherAttachment, testAttachment),
+        ],
+        [
+          testAttachmentArrayBuffer,
+          testAttachmentArrayBuffer,
+          testAttachmentArrayBuffer,
+        ]
+      );
+      expect(await getPartHashes(multiPart.blob)).toEqual([
+        testAttachment.sha2,
+        otherAttachment.sha2,
+      ]);
+    }
+  );
+
+  testIf(!isNode())(
+    "accepts one copy of attachment data shared by multiple statements",
+    async () => {
+      const multiPart = createMultiPart(
+        [
+          withAttachments(testAttachment),
+          withAttachments(otherAttachment, testAttachment),
+        ],
+        [testAttachmentArrayBuffer, testAttachmentArrayBuffer]
+      );
+      expect(await getPartHashes(multiPart.blob)).toEqual([
+        testAttachment.sha2,
+        otherAttachment.sha2,
+      ]);
+    }
+  );
+
+  testIf(!isNode())(
+    "accepts one copy of shared attachment data alongside fileUrl attachments",
+    async () => {
+      const multiPart = createMultiPart(
+        [
+          withAttachments(fileUrlAttachment, testAttachment),
+          withAttachments(testAttachment, fileUrlAttachment),
+        ],
+        [testAttachmentArrayBuffer]
+      );
+      expect(await getPartHashes(multiPart.blob)).toEqual([
         testAttachment.sha2,
       ]);
     }
