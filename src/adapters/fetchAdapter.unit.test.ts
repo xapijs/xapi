@@ -88,7 +88,7 @@ describe("fetchAdapter", () => {
     );
   });
 
-  it("Returns a rejected promise with error message if an error is encountered", () => {
+  it("Returns a rejected promise with error message if an error is encountered", async () => {
     (fetch as jest.MockedFn<typeof fetch>).mockImplementationOnce(() =>
       Promise.resolve({
         text: () => Promise.resolve("i am error"),
@@ -104,10 +104,10 @@ describe("fetchAdapter", () => {
       },
     });
 
-    expect(result).rejects.toThrow("i am error");
+    await expect(result).rejects.toThrow("i am error");
   });
 
-  it("Parses fetch text as JSON", () => {
+  it("Parses fetch text as JSON", async () => {
     (fetch as jest.MockedFn<typeof fetch>).mockImplementationOnce(() =>
       Promise.resolve({
         text: () => Promise.resolve('{"foo": true}'),
@@ -124,7 +124,7 @@ describe("fetchAdapter", () => {
       },
     });
 
-    expect(result).resolves.toEqual(
+    await expect(result).resolves.toEqual(
       expect.objectContaining({
         data: { foo: true },
       })
