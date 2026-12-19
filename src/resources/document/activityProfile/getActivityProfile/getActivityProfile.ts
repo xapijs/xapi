@@ -14,6 +14,7 @@ export function getActivityProfile(
       activityId: params.activityId,
       profileId: params.profileId,
     },
+    requestConfig: { method: "GET", binaryDocument: true },
     requestOptions: {
       useCacheBuster: params.useCacheBuster,
     },

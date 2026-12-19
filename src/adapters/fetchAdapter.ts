@@ -1,10 +1,12 @@
 import { AdapterFunction } from ".";
+import isBinaryDocument from "./isBinaryDocument";
 
 const fetchAdapter: AdapterFunction = async <T>({
   url,
   method,
   data,
   headers,
+  binaryDocument,
 }) => {
   let body = data;
   const contentType = headers["Content-Type"];
@@ -26,9 +28,11 @@ const fetchAdapter: AdapterFunction = async <T>({
     throw new Error(err);
   }
   const responseHeaders = Object.fromEntries(response.headers.entries());
-  // Read multipart responses as bytes so binary attachments are not corrupted.
+  const responseContentType = responseHeaders["content-type"] || "";
+  // Keep binary documents and multipart attachments out of text decoding.
   if (
-    (responseHeaders["content-type"] || "").indexOf("multipart/mixed") !== -1
+    (binaryDocument && isBinaryDocument(responseContentType)) ||
+    responseContentType.indexOf("multipart/mixed") !== -1
   ) {
     return {
       data: (await response.arrayBuffer()) as T,
