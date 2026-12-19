@@ -199,15 +199,26 @@ export function createMultiPart(
   // Add attachments to blob (The attachments must be in the same order as they appear in the statements!)
   // Per xAPI 1.0.3, SHOULD only include one copy of an Attachment's data when
   // the same Attachment is used in multiple Statements that are sent together,
-  // so a part is sent only for the first attachment with a given sha2.
+  // so a part is sent only for the first attachment with a given sha2. Data
+  // given again for a repeated sha2 is checked to have the same length as the
+  // data sent, so a mistake in it is not hidden.
   // REF: https://github.com/adlnet/xAPI-Spec/blob/master/xAPI-Communication.md#requirements-for-attachment-statement-batches
-  const sentHashes = new Set<string>();
+  const sentByteLengths = new Map<string, number>();
   attachments.forEach((attachmentArrayBuffer, index) => {
     const attachmentMeta: Attachment = attachmentMetaArray[index];
-    if (sentHashes.has(attachmentMeta.sha2)) {
+    const hash = normalizeSha2(attachmentMeta.sha2);
+    const sentByteLength = sentByteLengths.get(hash);
+    if (sentByteLength !== undefined) {
+      if (sentByteLength !== attachmentArrayBuffer.byteLength) {
+        throw new Error(
+          `Received different attachment data for attachments with sha2 ` +
+            `${attachmentMeta.sha2}: ${sentByteLength} and ` +
+            `${attachmentArrayBuffer.byteLength} byte(s).`
+        );
+      }
       return;
     }
-    sentHashes.add(attachmentMeta.sha2);
+    sentByteLengths.set(hash, attachmentArrayBuffer.byteLength);
     blobParts.push(createAttachmentHeader(attachmentMeta, boundary));
     blobParts.push(attachmentArrayBuffer);
   });
@@ -226,13 +237,17 @@ export function createMultiPart(
  * Statements without attachments contribute nothing. Per xAPI 1.0.3, an
  * Attachment that has a fileUrl does not need its data sent in the request,
  * and the data of an Attachment used more than once (the same sha2) need only
- * be sent once. The attachment buffers are paired with the first of these
+ * be sent once. The attachment buffers are paired with the one of these
  * lists whose length matches the number of buffers:
  *
  * 1. every Attachment;
  * 2. the Attachments without a fileUrl;
  * 3. every Attachment, keeping only the first with each sha2;
  * 4. the Attachments without a fileUrl, keeping only the first with each sha2.
+ *
+ * If lists with that length would pair a buffer with different metadata, which
+ * pairing is meant cannot be told, so an error is thrown rather than risk sending data under the wrong
+ * hash.
  */
 function getAttachmentMetaForParts(
   statementish: Statement | Statement[],
@@ -254,10 +269,28 @@ function getAttachmentMetaForParts(
     uniqueBySha2(allAttachmentMeta),
     uniqueBySha2(attachmentMetaWithoutFileUrl),
   ];
-  const match = candidates.find(
+  const matches = candidates.filter(
     (candidate) => candidate.length === attachmentCount
   );
-  if (match) {
+  if (matches.length > 0) {
+    const [match] = matches;
+    // Lists that pair every buffer with the same part header are equivalent.
+    const isAmbiguous = matches.some(
+      (other) =>
+        !other.every(
+          (attachment, i) =>
+            normalizeSha2(attachment.sha2) === normalizeSha2(match[i].sha2) &&
+            attachment.contentType === match[i].contentType
+        )
+    );
+    if (isAmbiguous) {
+      throw new Error(
+        `Received ${attachmentCount} attachment(s), which could be the data ` +
+          `of the attachments without a fileUrl or one copy of the data of ` +
+          `each attachment with a distinct sha2. Provide attachment data, ` +
+          `in order, for every attachment to remove the ambiguity.`
+      );
+    }
     return match;
   }
   throw new Error(
@@ -273,12 +306,18 @@ function getAttachmentMetaForParts(
 function uniqueBySha2(attachments: Attachment[]): Attachment[] {
   const seen = new Set<string>();
   return attachments.filter((attachment) => {
-    if (seen.has(attachment.sha2)) {
+    const hash = normalizeSha2(attachment.sha2);
+    if (seen.has(hash)) {
       return false;
     }
-    seen.add(attachment.sha2);
+    seen.add(hash);
     return true;
   });
+}
+
+/** sha2 is a hexadecimal digest, so letter case does not change its value. */
+function normalizeSha2(sha2: string): string {
+  return sha2.toLowerCase();
 }
 
 function createBoundaryIdentifier(): string {

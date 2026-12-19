@@ -385,6 +385,80 @@ describe("attachment metadata pairing", () => {
     }
   );
 
+  testIf(!isNode())(
+    "sends one part, framed by CRLF delimiters, for identical statements",
+    async () => {
+      const statements = [
+        testStatementWithEmbeddedAttachments,
+        testStatementWithEmbeddedAttachments,
+      ];
+      const multiPart = createMultiPart(statements, [
+        testAttachmentArrayBuffer,
+        testAttachmentArrayBuffer,
+      ]);
+      const boundary = multiPart.header["Content-Type"].split("boundary=")[1];
+      const attachment = testStatementWithEmbeddedAttachments.attachments[0];
+      const expected =
+        [
+          `--${boundary}`,
+          "Content-Type: application/json",
+          'Content-Disposition: form-data; name="statement"',
+          "",
+          JSON.stringify(statements),
+        ].join("\r\n") +
+        [
+          `\r\n--${boundary}`,
+          `Content-Type: ${attachment.contentType}`,
+          "Content-Transfer-Encoding: binary",
+          `X-Experience-API-Hash: ${attachment.sha2}`,
+          "",
+          testAttachmentContent,
+        ].join("\r\n") +
+        `\r\n--${boundary}--\r\n`;
+      expect(await readBlobAsText(multiPart.blob)).toEqual(expected);
+    }
+  );
+
+  testIf(!isNode())(
+    "treats sha2 values that differ only in letter case as the same",
+    async () => {
+      const upperCaseAttachment: Attachment = {
+        ...testAttachment,
+        sha2: testAttachment.sha2.toUpperCase(),
+      };
+      const multiPart = createMultiPart(
+        [withAttachments(testAttachment), withAttachments(upperCaseAttachment)],
+        [testAttachmentArrayBuffer]
+      );
+      expect(await getPartHashes(multiPart.blob)).toEqual([
+        testAttachment.sha2,
+      ]);
+    }
+  );
+
+  test("throws when the attachment data could be paired in different ways", () => {
+    // Two buffers could be the data of [other, other] (the attachments without
+    // a fileUrl) or of [fileUrlAttachment, other] (one copy of each sha2).
+    expect(() =>
+      createMultiPart(
+        [
+          withAttachments(fileUrlAttachment, otherAttachment),
+          withAttachments(otherAttachment),
+        ],
+        [testAttachmentArrayBuffer, testAttachmentArrayBuffer]
+      )
+    ).toThrow("which could be the data");
+  });
+
+  test("throws when repeated attachments are given data of different lengths", () => {
+    expect(() =>
+      createMultiPart(
+        [withAttachments(testAttachment), withAttachments(testAttachment)],
+        [testAttachmentArrayBuffer, new ArrayBuffer(1)]
+      )
+    ).toThrow("Received different attachment data");
+  });
+
   test("throws when the attachment data does not match the attachments", () => {
     expect(() =>
       createMultiPart(
