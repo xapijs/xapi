@@ -1,4 +1,4 @@
-import XAPI, { IdentifiedGroup } from "../../../XAPI";
+import XAPI, { IdentifiedGroup, StatementsResponse } from "../../../XAPI";
 import {
   testActivity,
   testAgent,
@@ -10,7 +10,9 @@ import { Resources } from "../../../constants";
 describe("statement resource", () => {
   beforeEach(() => {
     global.adapterFn.mockClear();
+    const data: StatementsResponse = { statements: [] };
     global.adapterFn.mockResolvedValueOnce({
+      data,
       headers: {
         "content-type": "application/json",
       },
@@ -22,7 +24,8 @@ describe("statement resource", () => {
       endpoint: testEndpoint,
       adapter: global.adapter,
     });
-    await xapi.getStatements();
+    const result = await xapi.getStatements();
+    expect(result.data).toEqual({ statements: [] });
     expect(global.adapterFn).toHaveBeenCalledWith(
       expect.objectContaining({
         method: "GET",
