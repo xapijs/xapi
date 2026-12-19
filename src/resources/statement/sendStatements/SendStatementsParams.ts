@@ -1,6 +1,6 @@
-import { Statement } from "..";
+import { SendableStatement } from "..";
 
 export interface SendStatementsParams {
-  statements: Statement[];
+  statements: SendableStatement[];
   attachments?: ArrayBuffer[];
 }

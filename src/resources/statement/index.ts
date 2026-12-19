@@ -15,6 +15,7 @@ export * from "./ObjectiveActivity";
 export * from "./ObjectiveActivityDefinition";
 export * from "./Part";
 export * from "./Result";
+export * from "./SendableStatement";
 export * from "./RFC5646LanguageCodes";
 export * from "./Statement";
 export * from "./StatementObject";
