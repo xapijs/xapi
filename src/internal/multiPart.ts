@@ -197,12 +197,28 @@ export function createMultiPart(
   );
 
   // Add attachments to blob (The attachments must be in the same order as they appear in the statements!)
+  // Per xAPI 1.0.3, SHOULD only include one copy of an Attachment's data when
+  // the same Attachment is used in multiple Statements that are sent together,
+  // so a part is sent only for the first attachment with a given sha2. Data
+  // given again for a repeated sha2 is checked to have the same length as the
+  // data sent, so a mistake in it is not hidden.
+  // REF: https://github.com/adlnet/xAPI-Spec/blob/master/xAPI-Communication.md#requirements-for-attachment-statement-batches
+  const sentByteLengths = new Map<string, number>();
   attachments.forEach((attachmentArrayBuffer, index) => {
-    /**
-     * TODO: SHOULD only include one copy of an Attachment's data when the same Attachment is used in multiple Statements that are sent together.
-     * REF: https://github.com/adlnet/xAPI-Spec/blob/master/xAPI-Communication.md#requirements-for-attachment-statement-batches
-     * */
     const attachmentMeta: Attachment = attachmentMetaArray[index];
+    const hash = normalizeSha2(attachmentMeta.sha2);
+    const sentByteLength = sentByteLengths.get(hash);
+    if (sentByteLength !== undefined) {
+      if (sentByteLength !== attachmentArrayBuffer.byteLength) {
+        throw new Error(
+          `Received different attachment data for attachments with sha2 ` +
+            `${attachmentMeta.sha2}: ${sentByteLength} and ` +
+            `${attachmentArrayBuffer.byteLength} byte(s).`
+        );
+      }
+      return;
+    }
+    sentByteLengths.set(hash, attachmentArrayBuffer.byteLength);
     blobParts.push(createAttachmentHeader(attachmentMeta, boundary));
     blobParts.push(attachmentArrayBuffer);
   });
@@ -219,10 +235,19 @@ export function createMultiPart(
  * sent as parts of the multipart body.
  *
  * Statements without attachments contribute nothing. Per xAPI 1.0.3, an
- * Attachment that has a fileUrl does not need its data sent in the request:
- * if the number of attachment buffers matches every Attachment, they are
- * paired with all of them; otherwise they are paired with only the
- * Attachments without a fileUrl.
+ * Attachment that has a fileUrl does not need its data sent in the request,
+ * and the data of an Attachment used more than once (the same sha2) need only
+ * be sent once. The attachment buffers are paired with the one of these
+ * lists whose length matches the number of buffers:
+ *
+ * 1. every Attachment;
+ * 2. the Attachments without a fileUrl;
+ * 3. every Attachment, keeping only the first with each sha2;
+ * 4. the Attachments without a fileUrl, keeping only the first with each sha2.
+ *
+ * If lists with that length would pair a buffer with different metadata, which
+ * pairing is meant cannot be told, so an error is thrown rather than risk sending data under the wrong
+ * hash.
  */
 function getAttachmentMetaForParts(
   statementish: Statement | Statement[],
@@ -235,22 +260,64 @@ function getAttachmentMetaForParts(
     (acc, statement) => acc.concat(statement.attachments || []),
     []
   );
-  if (attachmentCount === allAttachmentMeta.length) {
-    return allAttachmentMeta;
-  }
   const attachmentMetaWithoutFileUrl = allAttachmentMeta.filter(
     (attachment) => !attachment.fileUrl
   );
-  if (attachmentCount === attachmentMetaWithoutFileUrl.length) {
-    return attachmentMetaWithoutFileUrl;
+  const candidates: Attachment[][] = [
+    allAttachmentMeta,
+    attachmentMetaWithoutFileUrl,
+    uniqueBySha2(allAttachmentMeta),
+    uniqueBySha2(attachmentMetaWithoutFileUrl),
+  ];
+  const matches = candidates.filter(
+    (candidate) => candidate.length === attachmentCount
+  );
+  if (matches.length > 0) {
+    const [match] = matches;
+    // Lists that pair every buffer with the same part header are equivalent.
+    const isAmbiguous = matches.some(
+      (other) =>
+        !other.every(
+          (attachment, i) =>
+            normalizeSha2(attachment.sha2) === normalizeSha2(match[i].sha2) &&
+            attachment.contentType === match[i].contentType
+        )
+    );
+    if (isAmbiguous) {
+      throw new Error(
+        `Received ${attachmentCount} attachment(s), which could be the data ` +
+          `of the attachments without a fileUrl or one copy of the data of ` +
+          `each attachment with a distinct sha2. Provide attachment data, ` +
+          `in order, for every attachment to remove the ambiguity.`
+      );
+    }
+    return match;
   }
   throw new Error(
     `Received ${attachmentCount} attachment(s) but the statement(s) declare ` +
       `${allAttachmentMeta.length} attachment(s), ` +
       `${attachmentMetaWithoutFileUrl.length} of them without a fileUrl. ` +
       `Provide attachment data, in order, for every attachment, ` +
-      `or for every attachment without a fileUrl.`
+      `or for every attachment without a fileUrl ` +
+      `(optionally only once for attachments sharing a sha2).`
   );
+}
+
+function uniqueBySha2(attachments: Attachment[]): Attachment[] {
+  const seen = new Set<string>();
+  return attachments.filter((attachment) => {
+    const hash = normalizeSha2(attachment.sha2);
+    if (seen.has(hash)) {
+      return false;
+    }
+    seen.add(hash);
+    return true;
+  });
+}
+
+/** sha2 is a hexadecimal digest, so letter case does not change its value. */
+function normalizeSha2(sha2: string): string {
+  return sha2.toLowerCase();
 }
 
 function createBoundaryIdentifier(): string {
