@@ -1,7 +1,7 @@
 import {
   StatementResponseWithAttachments,
   StatementsResponseWithAttachments,
-  Statement,
+  SendableStatement,
   Attachment,
 } from "../XAPI";
 
@@ -178,7 +178,7 @@ function parseHeaders(headerText: string): Record<string, string> {
 }
 
 export function createMultiPart(
-  statementish: Statement | Statement[],
+  statementish: SendableStatement | SendableStatement[],
   attachments: ArrayBuffer[]
 ): MultiPart {
   const blobParts: BlobPart[] = [];
@@ -250,7 +250,7 @@ export function createMultiPart(
  * hash.
  */
 function getAttachmentMetaForParts(
-  statementish: Statement | Statement[],
+  statementish: SendableStatement | SendableStatement[],
   attachmentCount: number
 ): Attachment[] {
   const statements = Array.isArray(statementish)
@@ -328,7 +328,7 @@ function createBoundaryIdentifier(): string {
 }
 
 function createStatementHeader(
-  statement: Statement | Statement[],
+  statement: SendableStatement | SendableStatement[],
   boundary: string
 ): BlobPart {
   return [
