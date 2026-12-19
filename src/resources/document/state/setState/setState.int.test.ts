@@ -7,26 +7,25 @@ import {
   testStateIdTextPlain,
 } from "../../../../../test/constants";
 import { forEachLRS } from "../../../../../test/getCredentials";
+import { cleanUp } from "../../../../../test/cleanUp";
 
 forEachLRS((xapi) => {
   describe("state resource", () => {
     describe("set state", () => {
-      // Deletes the state first: overwriting an existing state without an etag
-      // is rejected by LRSs that apply xAPI 2.0 concurrency rules to states.
       test("can set state", () => {
-        return xapi
-          .deleteState({
+        cleanUp(() =>
+          xapi.deleteState({
             agent: testAgent,
             activityId: testActivity.id,
             stateId: testStateId,
           })
-          .then(() => {
-            return xapi.setState({
-              agent: testAgent,
-              activityId: testActivity.id,
-              stateId: testStateId,
-              state: testDocument,
-            });
+        );
+        return xapi
+          .setState({
+            agent: testAgent,
+            activityId: testActivity.id,
+            stateId: testStateId,
+            state: testDocument,
           })
           .then((result) => {
             return expect(result.data).toBeDefined();
@@ -34,13 +33,22 @@ forEachLRS((xapi) => {
       });
 
       test("can set state with registration", () => {
+        const registration = crypto.randomUUID();
+        cleanUp(() =>
+          xapi.deleteState({
+            agent: testAgent,
+            activityId: testActivity.id,
+            stateId: testStateId,
+            registration,
+          })
+        );
         return xapi
           .setState({
             agent: testAgent,
             activityId: testActivity.id,
             stateId: testStateId,
             state: testDocument,
-            registration: crypto.randomUUID(),
+            registration,
           })
           .then((result) => {
             return expect(result.data).toBeDefined();
@@ -48,20 +56,20 @@ forEachLRS((xapi) => {
       });
 
       test("can set state with text/plain content type", () => {
-        return xapi
-          .deleteState({
+        cleanUp(() =>
+          xapi.deleteState({
             agent: testAgent,
             activityId: testActivity.id,
             stateId: testStateIdTextPlain,
           })
-          .then(() => {
-            return xapi.setState({
-              agent: testAgent,
-              activityId: testActivity.id,
-              stateId: testStateIdTextPlain,
-              state: testDocument.test,
-              contentType: "text/plain",
-            });
+        );
+        return xapi
+          .setState({
+            agent: testAgent,
+            activityId: testActivity.id,
+            stateId: testStateIdTextPlain,
+            state: testDocument.test,
+            contentType: "text/plain",
           })
           .then((result) => {
             return expect(result.data).toBeDefined();
@@ -70,6 +78,13 @@ forEachLRS((xapi) => {
 
       test("can set a state using an etag", () => {
         const stateId = new Date().getTime().toString();
+        cleanUp(() =>
+          xapi.deleteState({
+            agent: testAgent,
+            activityId: testActivity.id,
+            stateId: stateId,
+          })
+        );
         return xapi
           .setState({
             agent: testAgent,

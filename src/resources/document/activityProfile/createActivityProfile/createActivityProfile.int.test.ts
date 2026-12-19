@@ -5,10 +5,17 @@ import {
   testDocument,
 } from "../../../../../test/constants";
 import { forEachLRS } from "../../../../../test/getCredentials";
+import { cleanUp } from "../../../../../test/cleanUp";
 
 forEachLRS((xapi) => {
   describe("activity profile resource", () => {
     test("can create activity profile", () => {
+      cleanUp(() =>
+        xapi.deleteActivityProfile({
+          activityId: testActivity.id,
+          profileId: testProfileId,
+        })
+      );
       return xapi
         .createActivityProfile({
           activityId: testActivity.id,
@@ -22,6 +29,12 @@ forEachLRS((xapi) => {
 
     test("can add to an activity profile using an etag", () => {
       const profileId = crypto.randomUUID();
+      cleanUp(() =>
+        xapi.deleteActivityProfile({
+          activityId: testActivity.id,
+          profileId: profileId,
+        })
+      );
       return xapi
         .createActivityProfile({
           activityId: testActivity.id,

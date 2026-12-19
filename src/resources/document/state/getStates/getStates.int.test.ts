@@ -6,6 +6,7 @@ import {
   testStateId,
 } from "../../../../../test/constants";
 import { forEachLRS } from "../../../../../test/getCredentials";
+import { cleanUp } from "../../../../../test/cleanUp";
 
 forEachLRS((xapi) => {
   describe("state resource", () => {
@@ -24,6 +25,14 @@ forEachLRS((xapi) => {
       test("can get all states with a registration", () => {
         const registration = crypto.randomUUID();
         const stateId = new Date().getTime().toString();
+        cleanUp(() =>
+          xapi.deleteState({
+            agent: testAgent,
+            activityId: testActivity.id,
+            stateId: stateId,
+            registration,
+          })
+        );
         return xapi
           .createState({
             agent: testAgent,
@@ -47,6 +56,13 @@ forEachLRS((xapi) => {
       test("can get all states since a certain date", () => {
         const since = new Date();
         since.setDate(since.getDate() - 1); // yesterday
+        cleanUp(() =>
+          xapi.deleteState({
+            agent: testAgent,
+            activityId: testActivity.id,
+            stateId: testStateId,
+          })
+        );
         return xapi
           .createState({
             agent: testAgent,

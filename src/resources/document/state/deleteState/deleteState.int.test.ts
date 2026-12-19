@@ -6,16 +6,32 @@ import {
   testDocument,
 } from "../../../../../test/constants";
 import { forEachLRS } from "../../../../../test/getCredentials";
+import { cleanUp } from "../../../../../test/cleanUp";
 
 forEachLRS((xapi) => {
   describe("state resource", () => {
     describe("delete state", () => {
       test("can delete a state", () => {
-        return xapi
-          .deleteState({
+        cleanUp(() =>
+          xapi.deleteState({
             agent: testAgent,
             activityId: testActivity.id,
             stateId: testStateId,
+          })
+        );
+        return xapi
+          .createState({
+            agent: testAgent,
+            activityId: testActivity.id,
+            stateId: testStateId,
+            state: testDocument,
+          })
+          .then(() => {
+            return xapi.deleteState({
+              agent: testAgent,
+              activityId: testActivity.id,
+              stateId: testStateId,
+            });
           })
           .then((result) => {
             return expect(result.data).toBeDefined();
@@ -24,6 +40,14 @@ forEachLRS((xapi) => {
 
       test("can delete a state with a registration", () => {
         const registration = crypto.randomUUID();
+        cleanUp(() =>
+          xapi.deleteState({
+            agent: testAgent,
+            activityId: testActivity.id,
+            stateId: testStateId,
+            registration,
+          })
+        );
         return xapi
           .createState({
             agent: testAgent,
@@ -46,6 +70,13 @@ forEachLRS((xapi) => {
       });
 
       test("can delete a state with an etag", () => {
+        cleanUp(() =>
+          xapi.deleteState({
+            agent: testAgent,
+            activityId: testActivity.id,
+            stateId: testStateId,
+          })
+        );
         return xapi
           .createState({
             agent: testAgent,

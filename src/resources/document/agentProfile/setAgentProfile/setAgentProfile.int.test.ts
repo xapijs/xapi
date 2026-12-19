@@ -1,14 +1,21 @@
+import crypto from "crypto";
 import {
   testAgent,
   testProfileId,
   testDocument,
-  testProfileIdTextPlain,
 } from "../../../../../test/constants";
 import { forEachLRS } from "../../../../../test/getCredentials";
+import { cleanUp } from "../../../../../test/cleanUp";
 
 forEachLRS((xapi) => {
   describe("agent profile resource", () => {
     test("can set agent profile", () => {
+      cleanUp(() =>
+        xapi.deleteAgentProfile({
+          agent: testAgent,
+          profileId: testProfileId,
+        })
+      );
       return xapi
         .createAgentProfile({
           agent: testAgent,
@@ -35,21 +42,23 @@ forEachLRS((xapi) => {
         });
     });
 
+    // Uses a new profile id, as "If-None-Match: *" fails if the profile exists.
     test("can set agent profile with text/plain content type", () => {
-      return xapi
-        .deleteAgentProfile({
+      const profileId = crypto.randomUUID();
+      cleanUp(() =>
+        xapi.deleteAgentProfile({
           agent: testAgent,
-          profileId: testProfileIdTextPlain,
+          profileId: profileId,
         })
-        .then(() => {
-          return xapi.setAgentProfile({
-            agent: testAgent,
-            profileId: testProfileIdTextPlain,
-            profile: testDocument.test,
-            etag: "*",
-            matchHeader: "If-None-Match",
-            contentType: "text/plain",
-          });
+      );
+      return xapi
+        .setAgentProfile({
+          agent: testAgent,
+          profileId: profileId,
+          profile: testDocument.test,
+          etag: "*",
+          matchHeader: "If-None-Match",
+          contentType: "text/plain",
         })
         .then((result) => {
           return expect(result.data).toBeDefined();
