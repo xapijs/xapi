@@ -1,7 +1,7 @@
 import { Actor, Agent, IdentifiedGroup } from ".";
 
-// These tests are checked at compile time by ts-jest: each
-// `@ts-expect-error` fails the build if the line below it type-checks.
+// Type-level tests: each `@ts-expect-error` is an error under `tsc` if the
+// line below it type-checks.
 describe("InverseFunctionalIdentifier", () => {
   test("allows an agent with exactly one identifier", () => {
     const agents: Agent[] = [
@@ -28,9 +28,9 @@ describe("InverseFunctionalIdentifier", () => {
   });
 
   test("rejects an agent with more than one identifier", () => {
+    // @ts-expect-error an Agent must have exactly one identifier
     const agent: Agent = {
       mbox: "mailto:hello@example.com",
-      // @ts-expect-error an Agent must have exactly one identifier
       openid: "http://example.com/openid",
     };
     expect(agent).toBeDefined();
