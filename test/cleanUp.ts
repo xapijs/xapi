@@ -6,8 +6,9 @@
 //   cleanUp(() => xapi.deleteState({ agent, activityId, stateId }));
 //
 // Cleanups run after the test, whether it passed or failed, in the reverse of
-// the order they were registered. Deleting a document that does not exist
-// succeeds, so a cleanup is safe even if the test failed before creating it.
+// the order they were registered. A cleanup that fails fails the test.
+// Deleting a document that does not exist succeeds, so a cleanup is safe even
+// if the test failed before creating it.
 
 type Cleanup = () => Promise<unknown>;
 
@@ -18,15 +19,9 @@ export function cleanUp(cleanup: Cleanup): void {
 }
 
 afterEach(async () => {
-  const errors: unknown[] = [];
-  while (cleanups.length > 0) {
-    try {
-      await cleanups.pop()();
-    } catch (error) {
-      errors.push(error);
-    }
-  }
-  if (errors.length > 0) {
-    throw errors[0];
+  // Takes the whole list first, so cleanups never carry over to the next test,
+  // even if one fails.
+  for (const cleanup of cleanups.splice(0).reverse()) {
+    await cleanup();
   }
 });
