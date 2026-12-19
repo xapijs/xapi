@@ -48,7 +48,75 @@ jobs:
         env:
           CI: true
 
-  # Integration tests against the LRS sandboxes. The sandboxes have daily API
+  # Integration tests against a local LRS (Yet Analytics SQL LRS) started as a
+  # service container. It needs no secrets and has no rate limits, so it runs on
+  # every pull request (forks included), push and merge queue run. Each run gets
+  # a fresh, empty LRS.
+  integration-local:
+    runs-on: ubuntu-latest
+
+    services:
+      lrs:
+        image: yetanalytics/lrsql:v0.9.11
+        ports:
+          - 8080:8080
+        env:
+          LRSQL_API_KEY_DEFAULT: ci-key
+          LRSQL_API_SECRET_DEFAULT: ci-secret
+          LRSQL_ADMIN_USER_DEFAULT: ci-admin
+          LRSQL_ADMIN_PASS_DEFAULT: ci-admin-password
+          # The jsdom test projects enforce CORS.
+          LRSQL_ALLOW_ALL_ORIGINS: true
+        options: >-
+          --health-cmd "wget -q -O /dev/null http://localhost:8080/health"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+
+    env:
+      CI: true
+      LRS_CREDENTIALS_ARRAY: '[{"endpoint":"http://localhost:8080/xapi/","username":"ci-key","password":"ci-secret"}]'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build --if-present
+
+      # Runs the unit tests as well as the integration tests, so the coverage
+      # report covers the whole suite.
+      - name: Tests
+        run: npx jest --runInBand
+
+      - name: Edge Integration Tests
+        run: npx jest --runInBand --config jest.config.edge.js --selectProjects edge-fetch-int
+
+      - name: Node Examples
+        run: |
+          npm run test:example:node:require
+          npm run test:example:node:import
+
+      # A merge queue run tests the commit that becomes develop's head, so its
+      # coverage is reported under develop to keep the develop badge current.
+      - name: Coverage
+        uses: coverallsapp/github-action@master
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          git-branch: ${{ github.event_name == 'merge_group' && 'develop' || github.head_ref || github.ref_name }}
+          # Now that this job runs on every pull request, a Coveralls outage
+          # should not fail it.
+          fail-on-error: false
+
+  # Integration tests against the hosted LRS sandboxes (lrs.io and SCORM Cloud),
+  # to catch differences between real-world LRSs. The sandboxes have daily API
   # call limits, so these run only in the merge queue: once per PR, on the exact
   # commit that lands on develop. They are skipped on pull requests and pushes
   # (a skipped job satisfies the required check), and a maintainer can run them
@@ -66,6 +134,12 @@ jobs:
       group: integration-tests
       cancel-in-progress: false
 
+    env:
+      CI: true
+      LRS_CREDENTIALS_ARRAY: ${{ secrets.LRS_CREDENTIALS_ARRAY }}
+      # Pause between tests to stay under the sandboxes' rate limits.
+      LRS_REQUEST_DELAY_MS: 250
+
     steps:
       - uses: actions/checkout@v4
 
@@ -80,31 +154,15 @@ jobs:
       - name: Build
         run: npm run build --if-present
 
-      # Runs the unit tests as well as the integration tests, so the coverage
-      # report covers the whole suite, as it did before the jobs were split.
-      - name: Tests
-        run: npx jest --runInBand
-        env:
-          CI: true
-          LRS_CREDENTIALS_ARRAY: ${{ secrets.LRS_CREDENTIALS_ARRAY }}
+      # Coverage is reported by integration-local, so only the integration
+      # tests run here.
+      - name: Integration Tests
+        run: npm run test:int
 
       - name: Edge Integration Tests
         run: npx jest --runInBand --config jest.config.edge.js --selectProjects edge-fetch-int
-        env:
-          CI: true
-          LRS_CREDENTIALS_ARRAY: ${{ secrets.LRS_CREDENTIALS_ARRAY }}
 
       - name: Node Examples
         run: |
           npm run test:example:node:require
           npm run test:example:node:import
-        env:
-          LRS_CREDENTIALS_ARRAY: ${{ secrets.LRS_CREDENTIALS_ARRAY }}
-
-      # A merge queue run tests the commit that becomes develop's head, so its
-      # coverage is reported under develop to keep the develop badge current.
-      - name: Coverage
-        uses: coverallsapp/github-action@master
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          git-branch: ${{ github.event_name == 'merge_group' && 'develop' || github.ref_name }}

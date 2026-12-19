@@ -44,15 +44,23 @@ forEachLRS((xapi) => {
         });
     });
 
+    // Deletes the profile first, so the test does not depend on a profile left
+    // by an earlier run: "If-Match: *" fails when no profile exists.
     test("can set activity profile with text/plain content type", () => {
       return xapi
-        .setActivityProfile({
+        .deleteActivityProfile({
           activityId: testActivity.id,
           profileId: testProfileIdTextPlain,
-          profile: testDocument.test,
-          etag: "*",
-          matchHeader: "If-Match",
-          contentType: "text/plain",
+        })
+        .then(() => {
+          return xapi.setActivityProfile({
+            activityId: testActivity.id,
+            profileId: testProfileIdTextPlain,
+            profile: testDocument.test,
+            etag: "*",
+            matchHeader: "If-None-Match",
+            contentType: "text/plain",
+          });
         })
         .then(() => {
           return xapi.getActivityProfile({

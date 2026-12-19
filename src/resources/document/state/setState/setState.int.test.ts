@@ -11,13 +11,22 @@ import { forEachLRS } from "../../../../../test/getCredentials";
 forEachLRS((xapi) => {
   describe("state resource", () => {
     describe("set state", () => {
+      // Deletes the state first: overwriting an existing state without an etag
+      // is rejected by LRSs that apply xAPI 2.0 concurrency rules to states.
       test("can set state", () => {
         return xapi
-          .setState({
+          .deleteState({
             agent: testAgent,
             activityId: testActivity.id,
             stateId: testStateId,
-            state: testDocument,
+          })
+          .then(() => {
+            return xapi.setState({
+              agent: testAgent,
+              activityId: testActivity.id,
+              stateId: testStateId,
+              state: testDocument,
+            });
           })
           .then((result) => {
             return expect(result.data).toBeDefined();
@@ -40,12 +49,19 @@ forEachLRS((xapi) => {
 
       test("can set state with text/plain content type", () => {
         return xapi
-          .setState({
+          .deleteState({
             agent: testAgent,
             activityId: testActivity.id,
             stateId: testStateIdTextPlain,
-            state: testDocument.test,
-            contentType: "text/plain",
+          })
+          .then(() => {
+            return xapi.setState({
+              agent: testAgent,
+              activityId: testActivity.id,
+              stateId: testStateIdTextPlain,
+              state: testDocument.test,
+              contentType: "text/plain",
+            });
           })
           .then((result) => {
             return expect(result.data).toBeDefined();
