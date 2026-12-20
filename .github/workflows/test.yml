@@ -137,8 +137,10 @@ jobs:
     env:
       CI: true
       LRS_CREDENTIALS_ARRAY: ${{ secrets.LRS_CREDENTIALS_ARRAY }}
-      # Pause between tests to stay under the sandboxes' rate limits.
-      LRS_REQUEST_DELAY_MS: 250
+      # Pause before each test to stay under the sandboxes' rate limits. Each
+      # document test also deletes what it created, which adds about 40% more
+      # requests than the tests made before they cleaned up after themselves.
+      LRS_REQUEST_DELAY_MS: 500
 
     steps:
       - uses: actions/checkout@v4
