@@ -24,7 +24,7 @@ interface GetStatementsParamsBase extends StatementParamsBase {
    */
   related_activities?: boolean;
   /**
-   * Applies the activity filter to any agent/group in the statement when `true`. Defaults to `false`.
+   * Applies the agent filter to any agent/group in the statement when `true`. Defaults to `false`.
    */
   related_agents?: boolean;
   /**
