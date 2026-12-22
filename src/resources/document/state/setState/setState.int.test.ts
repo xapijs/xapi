@@ -7,11 +7,19 @@ import {
   testStateIdTextPlain,
 } from "../../../../../test/constants";
 import { forEachLRS } from "../../../../../test/getCredentials";
+import { cleanUp } from "../../../../../test/cleanUp";
 
 forEachLRS((xapi) => {
   describe("state resource", () => {
     describe("set state", () => {
       test("can set state", () => {
+        cleanUp(() =>
+          xapi.deleteState({
+            agent: testAgent,
+            activityId: testActivity.id,
+            stateId: testStateId,
+          })
+        );
         return xapi
           .setState({
             agent: testAgent,
@@ -25,13 +33,22 @@ forEachLRS((xapi) => {
       });
 
       test("can set state with registration", () => {
+        const registration = crypto.randomUUID();
+        cleanUp(() =>
+          xapi.deleteState({
+            agent: testAgent,
+            activityId: testActivity.id,
+            stateId: testStateId,
+            registration,
+          })
+        );
         return xapi
           .setState({
             agent: testAgent,
             activityId: testActivity.id,
             stateId: testStateId,
             state: testDocument,
-            registration: crypto.randomUUID(),
+            registration,
           })
           .then((result) => {
             return expect(result.data).toBeDefined();
@@ -39,6 +56,13 @@ forEachLRS((xapi) => {
       });
 
       test("can set state with text/plain content type", () => {
+        cleanUp(() =>
+          xapi.deleteState({
+            agent: testAgent,
+            activityId: testActivity.id,
+            stateId: testStateIdTextPlain,
+          })
+        );
         return xapi
           .setState({
             agent: testAgent,
@@ -54,6 +78,13 @@ forEachLRS((xapi) => {
 
       test("can set a state using an etag", () => {
         const stateId = new Date().getTime().toString();
+        cleanUp(() =>
+          xapi.deleteState({
+            agent: testAgent,
+            activityId: testActivity.id,
+            stateId: stateId,
+          })
+        );
         return xapi
           .setState({
             agent: testAgent,
