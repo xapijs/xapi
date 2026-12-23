@@ -14,6 +14,7 @@ export function getAgentProfile(
       agent: params.agent,
       profileId: params.profileId,
     },
+    requestConfig: { method: "GET", binaryDocument: true },
     requestOptions: {
       useCacheBuster: params.useCacheBuster,
     },

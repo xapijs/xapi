@@ -16,6 +16,7 @@ export function getState(
       stateId: params.stateId,
       ...(!!params.registration && { registration: params.registration }),
     },
+    requestConfig: { method: "GET", binaryDocument: true },
     requestOptions: { useCacheBuster: params.useCacheBuster },
   });
 }

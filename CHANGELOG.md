@@ -1,3 +1,7 @@
+# Unreleased
+
+- Preserve explicitly typed binary documents as `ArrayBuffer` when reading State, Activity Profile, and Agent Profile resources with the built-in adapters ([#463](https://github.com/xapijs/xapi/pull/463)). JSON and textual formats, including XML and SVG, keep their existing decoding. Responses without a `Content-Type` keep the legacy text/JSON decoding.
+
 # 3.0.4 (13 Dec 2026)
 
 - Bumped `axios` from 1.15.2 to 1.22.0 to resolve security vulnerabilities in the bundled copy ([#432](https://github.com/xapijs/xapi/pull/432)). This increases the browser bundle size by around 21 KB, from axios itself.

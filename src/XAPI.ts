@@ -188,6 +188,7 @@ class XAPI {
         ...requestConfig?.headers,
       },
       data: requestConfig?.data,
+      ...(requestConfig?.binaryDocument ? { binaryDocument: true } : {}),
       // Responses to attachments=true requests may be multipart/mixed with
       // binary attachments, which must be read as bytes to survive.
       ...(/[?&]attachments=true(&|#|$)/.test(url)
@@ -196,6 +197,7 @@ class XAPI {
     }).then((response) => {
       const contentType = getHeader(response.headers, "content-type");
       if (
+        !requestConfig?.binaryDocument &&
         !!response.data &&
         contentType &&
         contentType.indexOf("multipart/mixed") !== -1
@@ -236,6 +238,7 @@ interface XAPI {
   getActivityProfiles(
     params: GetActivityProfilesParams
   ): AdapterPromise<string[]>;
+  /** With the built-in adapters, explicitly typed binary documents return an ArrayBuffer. */
   getActivityProfile(
     params: GetActivityProfileParams
   ): AdapterPromise<Document>;
@@ -245,11 +248,13 @@ interface XAPI {
   createAgentProfile(params: CreateAgentProfileParams): AdapterPromise<void>;
   setAgentProfile(params: SetAgentProfileParams): AdapterPromise<void>;
   getAgentProfiles(params: GetAgentProfilesParams): AdapterPromise<string[]>;
+  /** With the built-in adapters, explicitly typed binary documents return an ArrayBuffer. */
   getAgentProfile(params: GetAgentProfileParams): AdapterPromise<Document>;
   deleteAgentProfile(params: DeleteAgentProfileParams): AdapterPromise<void>;
   createState(params: CreateStateParams): AdapterPromise<void>;
   setState(params: SetStateParams): AdapterPromise<void>;
   getStates(params: GetStatesParams): AdapterPromise<string[]>;
+  /** With the built-in adapters, explicitly typed binary documents return an ArrayBuffer. */
   getState(params: GetStateParams): AdapterPromise<Document>;
   deleteState(params: DeleteStateParams): AdapterPromise<void>;
   deleteStates(params: DeleteStatesParams): AdapterPromise<void>;
